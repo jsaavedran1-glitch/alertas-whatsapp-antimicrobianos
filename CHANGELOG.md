@@ -2,6 +2,19 @@
 
 Todas las fechas en hora de Colombia (America/Bogota).
 
+## [1.36.27] - 2026-11-30 (solo IA_PROA.gs)
+
+### Agregado (decisión del referente): las preguntas nuevas del formulario en el informe semanal
+Desde el informe del **lunes 14/12/2026** (semana 07/12-13/12; `INFORME_DATOS_NUEVOS_DESDE`), para que todas las solicitudes del periodo tengan las preguntas de la segunda edición del formulario (23/11). Antes de esa fecha el informe no cambia. Hasta tres líneas, cada una solo si tiene datos:
+- `🎯 Foco: NAC 30% · ITU 20% · Piel y tejidos blandos 15% · Sepsis o choque séptico 25%`: los 3 focos más frecuentes y la sepsis o choque, en % de las solicitudes que respondieron cada pregunta.
+- `🦠 Fenotipos (pacientes): BLEE 5 · carbapenemasa 2 · SAMR 1`: sin "sensible" ni "antibiograma pendiente".
+- `🩸 Bacteriemias sin hemocultivo: 2 de 6 pacientes · 💊 Candidatos a vía oral: 8 pacientes`. Bacteriemia es el foco "Bacteriemia / sepsis sin foco" o "asociada a catéter"; sin hemocultivo = la solicitud no nombra hemocultivo. Candidato a vía oral = cumple `motivoSinViaOral_()` (adulto, tolera, sin sepsis ni choque, foco que no exige IV, sin bacteriemia por *S. aureus*) con un antimicrobiano IV de `CONFIG.ORAL_BIODISPONIBLE`; aquí no se exigen las 48 h de tratamiento continuo.
+
+Las cifras van también a la IA (`datos_formulario`), con indicadores nuevos para sus hallazgos y una aclaración en las reglas: los candidatos a vía oral no son pacientes que deban pasar a oral, porque el formulario no registra la evolución clínica.
+
+### Agregado: subir con clasp en lugar de pegar
+`npm run subir` (`scripts/subir.js`, `.clasp.json`, `.claspignore`, `package.json`) corre las pruebas, compara el proyecto en vivo con el repositorio, sube `Codigo.gs`, `IA_PROA.gs` y `appsscript.json` y verifica que quedaron iguales. No sube si sobran o faltan archivos en vivo, ni si se editó algo en el editor que no está en el repositorio. Configuración en `docs/clasp.md`; falta el ID del proyecto en `.clasp.json`.
+
 ## [1.36.26] - 2026-11-30 (solo IA_PROA.gs)
 
 ### Retirado del informe semanal (decisión del referente)

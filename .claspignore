@@ -1,0 +1,5 @@
+# Solo se suben al proyecto PROA ALERTAS estos tres archivos; todo lo demas (pruebas, docs, node_modules) se queda en el repositorio.
+**/**
+!Codigo.gs
+!IA_PROA.gs
+!appsscript.json

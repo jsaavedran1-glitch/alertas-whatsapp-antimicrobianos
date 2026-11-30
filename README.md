@@ -155,7 +155,9 @@ Los promedios son de días ordenados (hasta el fin de la última orden), no de d
 
 La IA no escribe su razonamiento en la respuesta: el modelo declina ese pedido (`reasoning_extraction`). El resumen de su razonamiento se lee de los bloques de *thinking* (`display: "summarized"`) y queda en `INFORMES_PROA`.
 
-Para activarlo: crear el archivo `IA_PROA` en el proyecto, pegar `IA_PROA.gs`, agregar `ANTHROPIC_API_KEY` en Propiedades del script, revisar el informe con `probarInformeProa()` (no envía nada) y ejecutar una vez `crearTriggerInformeProa()`.
+Desde el informe del 14/12/2026 lleva también las preguntas nuevas del formulario (foco, sepsis o choque, fenotipos, bacteriemias sin hemocultivo y candidatos a vía oral; `INFORME_DATOS_NUEVOS_DESDE`).
+
+Para activarlo: crear el archivo `IA_PROA` en el proyecto, pegar `IA_PROA.gs` (o subirlo con clasp, ver `docs/clasp.md`), agregar `ANTHROPIC_API_KEY` en Propiedades del script, revisar el informe con `probarInformeProa()` (no envía nada) y ejecutar una vez `crearTriggerInformeProa()`.
 
 ### Indicador mensual
 
@@ -235,7 +237,7 @@ Para encontrar el chatId de un grupo sin riesgo de enviar nada, ejecutar `listar
 
 ## Versión
 
-`VERSION_BOT` (al inicio de `Codigo.gs`) y `VERSION_INFORME` (al inicio de `IA_PROA.gs`) comparten mayor.menor (p. ej. 1.36). Un cambio en los dos archivos sube la menor y se pegan juntos. Un cambio en uno solo sube su último número y basta con pegar ese archivo. `probarUltimaSolicitud()`, `probarCruceCIE10()` y `probarInformeProa()` escriben la versión en el registro de ejecución, y la pestaña `INFORMES_PROA` la guarda en la columna `Versión`. Si mayor.menor no coincide, el bot lo avisa. Una prueba local comprueba que el `CHANGELOG.md` empiece por la mayor de las dos versiones.
+`VERSION_BOT` (al inicio de `Codigo.gs`) y `VERSION_INFORME` (al inicio de `IA_PROA.gs`) comparten mayor.menor (p. ej. 1.36). Un cambio en los dos archivos sube la menor y se pegan juntos (con `npm run subir` se suben los dos siempre; ver `docs/clasp.md`). Un cambio en uno solo sube su último número y basta con pegar ese archivo. `probarUltimaSolicitud()`, `probarCruceCIE10()` y `probarInformeProa()` escriben la versión en el registro de ejecución, y la pestaña `INFORMES_PROA` la guarda en la columna `Versión`. Si mayor.menor no coincide, el bot lo avisa. Una prueba local comprueba que el `CHANGELOG.md` empiece por la mayor de las dos versiones.
 
 ## Activador
 

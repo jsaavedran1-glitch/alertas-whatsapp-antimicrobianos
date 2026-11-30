@@ -1,0 +1,13 @@
+{
+  "name": "alertas-whatsapp-antimicrobianos",
+  "private": true,
+  "description": "Bot PROA ALERTAS (Apps Script) del HDV. Ver docs/clasp.md para subir con clasp.",
+  "scripts": {
+    "test": "node test/dry-run.js && node test/pie-firma.js",
+    "comparar": "node scripts/subir.js",
+    "subir": "node scripts/subir.js --subir"
+  },
+  "devDependencies": {
+    "@google/clasp": "3.4.1"
+  }
+}

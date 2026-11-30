@@ -29,7 +29,7 @@
 // ultimo numero y basta con pegar este. Si mayor.menor no coincide, la prueba y la pestana INFORMES_PROA lo dicen.
 // =====================================================================
 
-var VERSION_INFORME = "1.36.26";
+var VERSION_INFORME = "1.36.27";
 
 var INFORME_DIAS = 7;
 var INFORME_HORA = 7;                             // lunes, hora de Colombia
@@ -42,6 +42,11 @@ var INFORME_MEDIDA = "mediana";
 var INFORME_MAX_HALLAZGOS = 3;                 // de la IA; el bot agrega antes la de solicitudes y pacientes
 var INFORME_MAX_SUGERENCIAS = 2;
 var INFORME_MAX_CARACTERES = 170;                 // por frase de la IA
+// Preguntas nuevas del formulario (foco, sepsis, fenotipo, via oral; segunda edicion del 2026-11-23) en el informe
+// (v1.36.27, decision del referente): solo en los periodos que empiezan en esta fecha o despues, para que todas las
+// solicitudes del periodo ya tengan esas preguntas. Primer informe con ellas: lunes 14/12/2026 (semana 07/12-13/12).
+var INFORME_DATOS_NUEVOS_DESDE = new Date(2026, 11, 7);
+var INFORME_TOP_FOCOS = 3;
 
 var IA_MODELO_DEFECTO = "claude-opus-5-5";        // elegido por el referente (2026-11-22)
 var IA_ESFUERZO_DEFECTO = "high";
@@ -59,14 +64,14 @@ var IA_PRECIOS_MTOK = { "claude-opus-5-5": [4, 20], "claude-opus-5": [5, 25], "c
   "claude-sonnet-5-5": [2, 10], "claude-sonnet-5": [2, 10], "claude-haiku-5-5": [0.10, 0.50] };
 
 var INFORME_INDICADORES = ["duracion", "antimicrobianos", "restringidos", "servicios", "indicacion", "interconsulta",
-  "profilaxis", "tratamientos_largos", "comparacion"];
+  "profilaxis", "tratamientos_largos", "foco_y_gravedad", "resistencia", "hemocultivos", "via_oral", "comparacion"];
 
 var INFORME_REGLAS = [
   "Apoyas al comité del Programa de Optimización de Antimicrobianos (PROA) del Hospital Departamental de Villavicencio, Colombia. Recibes los indicadores de un periodo, calculados por el bot a partir del formulario de solicitud de antimicrobianos (todas las solicitudes, no solo restringidos), junto con los del periodo anterior. Escribes la lectura que acompaña al informe en el grupo de WhatsApp del PROA, donde están la infectóloga, el químico farmacéutico y el equipo del programa.",
   "",
   "Escribe entre 2 y " + INFORME_MAX_HALLAZGOS + " hallazgos y hasta " + INFORME_MAX_SUGERENCIAS + " sugerencias. El bot abre la lectura con la comparación de solicitudes y pacientes frente al periodo anterior: no la repitas. Un hallazgo dice qué muestran las cifras: un cambio frente al periodo anterior, el promedio de días de tratamiento por antimicrobiano, la concentración en un servicio o una molécula, la proporción de tratamientos empíricos sin cultivos o con cultivos pendientes de toma, las interconsultas a Infectología en restringidos, la profilaxis de más de un día o los tratamientos más largos. Una sugerencia es una acción de programa para el comité (educación a un servicio, auditoría de una molécula, revisar un protocolo, mejorar una pregunta del formulario), nunca una conducta sobre un paciente.",
   "",
-  "Cifras: usa solo las que vienen en los datos y escríbelas igual, con coma decimal (12,5) y el signo % pegado (45%); en las sugerencias puedes nombrar intervalos clínicos en horas (revaloración a las 48-72 h). No calcules diferencias, sumas, promedios ni porcentajes nuevos: el bot descarta cualquier frase con una cifra que no esté en los datos. Los días de cada antimicrobiano (la medida que indica dias_por_antimicrobiano en los datos) cuentan, por paciente, sus prescripciones seguidas de ese antimicrobiano hasta el fin de su última orden del periodo; nómbrala tal cual (mediana o promedio); los tratamientos más largos suman el tratamiento continuo del paciente aunque cambie de antimicrobiano. Son días ordenados, no administrados. Los empíricos sin cultivos son los que no tienen ningún cultivo solicitado; los pendientes de toma (cultivos ya pedidos que aún no se toman) se cuentan aparte. Esa opción existe en el formulario desde el 23/11/2026: si los sin cultivos bajan frente a un periodo anterior a esa fecha, puede deberse a la opción nueva y no a un cambio en la práctica. Con números pequeños (menos de 10) un cambio entre dos periodos puede ser azar: no lo llames tendencia.",
+  "Cifras: usa solo las que vienen en los datos y escríbelas igual, con coma decimal (12,5) y el signo % pegado (45%); en las sugerencias puedes nombrar intervalos clínicos en horas (revaloración a las 48-72 h). No calcules diferencias, sumas, promedios ni porcentajes nuevos: el bot descarta cualquier frase con una cifra que no esté en los datos. Los días de cada antimicrobiano (la medida que indica dias_por_antimicrobiano en los datos) cuentan, por paciente, sus prescripciones seguidas de ese antimicrobiano hasta el fin de su última orden del periodo; nómbrala tal cual (mediana o promedio); los tratamientos más largos suman el tratamiento continuo del paciente aunque cambie de antimicrobiano. Son días ordenados, no administrados. Los empíricos sin cultivos son los que no tienen ningún cultivo solicitado; los pendientes de toma (cultivos ya pedidos que aún no se toman) se cuentan aparte. Esa opción existe en el formulario desde el 23/11/2026: si los sin cultivos bajan frente a un periodo anterior a esa fecha, puede deberse a la opción nueva y no a un cambio en la práctica. Con números pequeños (menos de 10) un cambio entre dos periodos puede ser azar: no lo llames tendencia. Si vienen datos_formulario: focos y sepsis_o_choque_pct son porcentajes de las solicitudes con esa pregunta respondida; fenotipos, bacteriemias y candidatos_via_oral cuentan pacientes; los candidatos a vía oral cumplen los criterios del formulario (adulto, tolera la vía oral, sin sepsis ni choque, foco que no exige IV y un antimicrobiano IV con presentación oral), pero el formulario no registra la evolución clínica, así que no son pacientes que deban pasar a oral.",
   "",
   "Tono: neutro e institucional, en español corriente con tildes, sin markdown. Cada frase de máximo 150 caracteres. Sin culpar a servicios, especialidades ni personas; sin juicios sobre casos clínicos; sin palabras como \"inadecuado\", \"incorrecto\", \"injustificado\", \"no pertinente\", \"abuso\" o \"mal uso\". Si no hay nada notable, dilo en un hallazgo corto y no rellenes.",
   "",
@@ -354,6 +359,7 @@ function datosInforme_(eventos, desde, hasta) {
   var lista = obtenerAntimicrobianosRestringidos();
   var porServicio = {}, hcs = {}, tipos = { "Empírico": 0, "Etiológico": 0, "Profiláctico": 0 };
   var n = 0, conRestringido = 0, conInterconsulta = 0, empiricoSinCultivo = 0, empiricoPendiente = 0, profilaxisLarga = 0;
+  var nuevos = { focos: {}, conFoco: 0, conSepsis: 0, sepsisRespondida: 0, fenotipos: {}, bacteriemia: {}, bacteriemiaSinHemo: {}, viaOral: {}, sinHc: 0 };
   eventos.forEach(function(e) {
     if (e.fecha < desde || e.fecha >= hasta) return;
     var slots = leerSlots(e);
@@ -379,6 +385,7 @@ function datosInforme_(eventos, desde, hasta) {
     });
     if (restringido) { conRestringido++; if (esSi(c(CAMPOS.INTERCONSULTA))) conInterconsulta++; }
     if (profLarga) profilaxisLarga++;
+    acumularDatosNuevos_(nuevos, e, c, hc, slots);
   });
 
   var tr = tratamientosDelPeriodo_(eventos, desde, hasta);
@@ -403,8 +410,53 @@ function datosInforme_(eventos, desde, hasta) {
       empiricos_pendientes_toma_pct: porcentaje(empiricoPendiente, tipos["Empírico"]) },
     restringidos_con_interconsulta_pct: porcentaje(conInterconsulta, conRestringido),
     profilaxis_mas_de_1_dia: profilaxisLarga,
-    tratamientos_largos: tr.largos.slice(0, INFORME_TOP)
+    tratamientos_largos: tr.largos.slice(0, INFORME_TOP),
+    datos_formulario: desde >= INFORME_DATOS_NUEVOS_DESDE ? resumenDatosNuevos_(nuevos) : null
   };
+}
+
+// Preguntas nuevas del formulario (v1.36.27). Foco y sepsis por solicitud (sobre las que la respondieron); fenotipos,
+// bacteriemias y candidatos a via oral por paciente (una renovacion no se cuenta dos veces).
+function acumularDatosNuevos_(x, e, c, hc, slots) {
+  var foco = String(c(CAMPOS.FOCO)).trim(), nFoco = normalizarTexto(foco), clave = hc || ("solicitud " + x.sinHc++);
+  if (foco && foco !== "-") { x.conFoco++; var f = focoCorto_(foco); x.focos[f] = (x.focos[f] || 0) + 1; }
+  var sepsis = normalizarTexto(c(CAMPOS.SEPSIS));
+  if (sepsis) { x.sepsisRespondida++; if (/^(SEPSIS|CHOQUE)/.test(sepsis)) x.conSepsis++; }
+  var fen = fenotipoCorto(c(CAMPOS.FENOTIPO)).split(" (")[0];
+  if (fen && fen !== "sensible" && fen !== "antibiograma pendiente") { (x.fenotipos[fen] = x.fenotipos[fen] || {})[clave] = true; }
+  if (/^BACTERIEMIA/.test(nFoco)) {
+    x.bacteriemia[clave] = true;
+    if (!/HEMOCULTIVO/.test(normalizarTexto(c(CAMPOS.CULTIVOS)))) x.bacteriemiaSinHemo[clave] = true;
+  }
+  var ivConOral = slots.some(function(am) {
+    var n = normalizarTexto(am.nombre);
+    return normalizarTexto(am.via).indexOf("INTRAVEN") === 0 && (CONFIG.ORAL_BIODISPONIBLE || []).some(function(o) { return n.indexOf(o) === 0; });
+  });
+  if (ivConOral && !motivoSinViaOral_(e)) x.viaOral[clave] = true;
+}
+
+function resumenDatosNuevos_(x) {
+  var cuenta = function(o) { return Object.keys(o).length; };
+  return {
+    focos: Object.keys(x.focos).map(function(k) { return { nombre: k, porcentaje: porcentaje(x.focos[k], x.conFoco) }; })
+      .sort(function(a, b) { return b.porcentaje - a.porcentaje; }).slice(0, INFORME_TOP_FOCOS),
+    sepsis_o_choque_pct: x.sepsisRespondida ? porcentaje(x.conSepsis, x.sepsisRespondida) : null,
+    fenotipos: Object.keys(x.fenotipos).map(function(k) { return { nombre: k, pacientes: cuenta(x.fenotipos[k]) }; })
+      .sort(function(a, b) { return b.pacientes - a.pacientes; }),
+    bacteriemias_pacientes: cuenta(x.bacteriemia),
+    bacteriemias_sin_hemocultivo: cuenta(x.bacteriemiaSinHemo),
+    candidatos_via_oral_pacientes: cuenta(x.viaOral)
+  };
+}
+
+// "Neumonía adquirida en la comunidad" -> "NAC" para que la linea del informe quepa.
+var FOCOS_CORTOS = [["NEUMONIA ADQUIRIDA", "NAC"], ["NEUMONIA NOSOCOMIAL", "Neumonía nosocomial"], ["INFECCION URINARIA", "ITU"],
+  ["INFECCION INTRAABDOMINAL", "Intraabdominal"], ["PIEL Y TEJIDOS", "Piel y tejidos blandos"], ["PIE DIABETICO", "Pie diabético"],
+  ["INFECCION DEL SITIO OPERATORIO", "ISO"], ["BACTERIEMIA / SEPSIS", "Bacteriemia sin foco"], ["BACTERIEMIA ASOCIADA", "Bacteriemia por catéter"],
+  ["SISTEMA NERVIOSO", "SNC"], ["INFECCION FUNGICA", "Fúngica invasiva"], ["INFECCION DE PROTESIS", "Prótesis"]];
+function focoCorto_(foco) {
+  var n = normalizarTexto(foco), f = FOCOS_CORTOS.filter(function(x) { return n.indexOf(x[0]) === 0; })[0];
+  return f ? f[1] : foco.split(" (")[0];
 }
 
 // Mensaje del informe: las cifras (siempre) y, si la IA respondio, su lectura.
@@ -434,6 +486,7 @@ function mensajeInforme_(a, ant, ia) {
   if (a.tratamientos_largos.length) {
     lineas.push(E(0x23F3) + " Más largos: " + a.tratamientos_largos.slice(0, 3).map(function(x) { return "HC " + x.hc + " " + x.servicio + " *" + x.dias + " d*"; }).join(" · "));
   }
+  lineasDatosNuevos_(a.datos_formulario, E).forEach(function(l) { lineas.push(l); });
 
   // sin el bloque "Para el comite" (decision del referente, 2026-11-30): las sugerencias de la IA quedan solo en INFORMES_PROA
   if (ia && ia.lectura && ia.lectura.hallazgos.length) {
@@ -442,6 +495,24 @@ function mensajeInforme_(a, ant, ia) {
     lineas.push("_Cifras del formulario; lectura automática para el comité PROA_");
   }
   return lineas.join("\n");
+}
+
+// Las preguntas nuevas del formulario en tres lineas como maximo (v1.36.27); cada una sale solo si tiene datos.
+// "🎯 Foco: NAC 30% · ITU 20% · Piel y tejidos blandos 15% · Sepsis o choque séptico 25%"
+// "🦠 Fenotipos (pacientes): BLEE 5 · carbapenemasa 2 · SAMR 1"
+// "🩸 Bacteriemias sin hemocultivo: 2 de 6 pacientes · 💊 Candidatos a vía oral: 8 pacientes"
+function lineasDatosNuevos_(d, E) {
+  if (!d) return [];
+  var pac = function(k) { return k + (k === 1 ? " paciente" : " pacientes"); };
+  var out = [], foco = d.focos.map(function(x) { return x.nombre + " " + x.porcentaje + "%"; });
+  if (d.sepsis_o_choque_pct !== null) foco.push("Sepsis o choque séptico " + d.sepsis_o_choque_pct + "%");
+  if (foco.length) out.push(E(0x1F3AF) + " Foco: " + foco.join(" · "));
+  if (d.fenotipos.length) out.push(E(0x1F9A0) + " Fenotipos (pacientes): " + d.fenotipos.map(function(x) { return x.nombre + " " + x.pacientes; }).join(" · "));
+  var otros = [];
+  if (d.bacteriemias_pacientes) otros.push(E(0x1FA78) + " Bacteriemias sin hemocultivo: " + d.bacteriemias_sin_hemocultivo + " de " + pac(d.bacteriemias_pacientes));
+  if (d.candidatos_via_oral_pacientes) otros.push(E(0x1F48A) + " Candidatos a vía oral: " + pac(d.candidatos_via_oral_pacientes));
+  if (otros.length) out.push(otros.join(" · "));
+  return out;
 }
 
 // "Las solicitudes pasaron de 167 a 186 y los pacientes de 123 a 144": primer punto de la lectura, lo escribe el bot
