@@ -155,7 +155,7 @@ Los promedios son de días ordenados (hasta el fin de la última orden), no de d
 
 La IA no escribe su razonamiento en la respuesta: el modelo declina ese pedido (`reasoning_extraction`). El resumen de su razonamiento se lee de los bloques de *thinking* (`display: "summarized"`) y queda en `INFORMES_PROA`.
 
-Desde el informe del 14/12/2026 lleva también las preguntas nuevas del formulario (foco, sepsis o choque, fenotipos, bacteriemias sin hemocultivo y candidatos a vía oral; `INFORME_DATOS_NUEVOS_DESDE`).
+Desde el informe del 14/12/2026 lleva también las preguntas nuevas del formulario (foco, sepsis o choque y fenotipos; `INFORME_DATOS_NUEVOS_DESDE`).
 
 Para activarlo: crear el archivo `IA_PROA` en el proyecto, pegar `IA_PROA.gs` (o subirlo con clasp, ver `docs/clasp.md`), agregar `ANTHROPIC_API_KEY` en Propiedades del script, revisar el informe con `probarInformeProa()` (no envía nada) y ejecutar una vez `crearTriggerInformeProa()`.
 

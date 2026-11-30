@@ -1357,7 +1357,7 @@ var CIFRAS_SEMANA = '*📊 INFORME SEMANAL PROA · 16/11–22/11*\n' +
   '🧪 Restringidos con interconsulta a Infectología: 60%\n' +
   '⏳ Más largos: HC 1001 UCI A *18 d* · HC 1002 Hosp. Medicina Interna *16 d* · HC 1004 UCI A *14 d*';
 
-prueba('informe semanal: preguntas nuevas del formulario (foco, sepsis, fenotipo, hemocultivo, via oral) desde INFORME_DATOS_NUEVOS_DESDE', function () {
+prueba('informe semanal: preguntas nuevas del formulario (foco, sepsis, fenotipo) desde INFORME_DATOS_NUEVOS_DESDE', function () {
   var matrizReal = HOJAS['Respuestas de formulario 1'], fechaReal = INFORME_DATOS_NUEVOS_DESDE, propsReal = global.PropertiesService;
   var V = 'Vía de adminsitración de  AM1', EMP = 'Tratamiento Empírico (En presencia o sospecha de infección sin germen documentado - sin antibiograma))';
   var x = function (foco, sepsis, fenotipo, cultivos, vo, via, edad) {
@@ -1383,11 +1383,10 @@ prueba('informe semanal: preguntas nuevas del formulario (foco, sepsis, fenotipo
     assert.deepStrictEqual(d.focos, [{ nombre: 'Bacteriemia sin foco', porcentaje: 40 }, { nombre: 'NAC', porcentaje: 40 }, { nombre: 'Bacteriemia por catéter', porcentaje: 20 }]);
     assert.strictEqual(d.sepsis_o_choque_pct, 40);
     assert.deepStrictEqual(d.fenotipos, [{ nombre: 'BLEE', pacientes: 1 }, { nombre: 'SAMR', pacientes: 1 }]);
-    assert.strictEqual(d.bacteriemias_pacientes, 2); assert.strictEqual(d.bacteriemias_sin_hemocultivo, 1);
-    // 3003: adulto, tolera, sin sepsis, linezolid IV; 3004 es menor de edad; 3002 no tiene presentacion oral de vancomicina
-    assert.strictEqual(d.candidatos_via_oral_pacientes, 1);
+    // v1.36.28: sin bacteriemias sin hemocultivo ni candidatos a via oral
+    assert.ok(!('bacteriemias_pacientes' in d) && !('candidatos_via_oral_pacientes' in d));
     incluye(r.mensaje, '🎯 Foco: Bacteriemia sin foco 40% · NAC 40% · Bacteriemia por catéter 20% · Sepsis o choque séptico 40%\n' +
-      '🦠 Fenotipos (pacientes): BLEE 1 · SAMR 1\n🩸 Bacteriemias sin hemocultivo: 1 de 2 pacientes · 💊 Candidatos a vía oral: 1 paciente');
+      '🦠 Fenotipos (pacientes): BLEE 1 · SAMR 1'); noIncluye(r.mensaje, 'hemocultivo'); noIncluye(r.mensaje, 'Candidatos');
     assert.strictEqual(r.anterior.datos_formulario, null);   // la semana anterior empieza antes de la fecha
   } finally {
     INFORME_DATOS_NUEVOS_DESDE = fechaReal; HOJAS['Respuestas de formulario 1'] = matrizReal; global.PropertiesService = propsReal;

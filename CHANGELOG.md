@@ -2,6 +2,11 @@
 
 Todas las fechas en hora de Colombia (America/Bogota).
 
+## [1.36.28] - 2026-11-30 (solo IA_PROA.gs)
+
+### Retirado del informe semanal (decisión del referente)
+- La línea `🩸 Bacteriemias sin hemocultivo: … · 💊 Candidatos a vía oral: …` de la v1.36.27, y esas dos cifras de los datos que recibe la IA. Quedan foco, sepsis o choque y fenotipos, desde el informe del 14/12/2026.
+
 ## [1.36.27] - 2026-11-30 (solo IA_PROA.gs)
 
 ### Agregado (decisión del referente): las preguntas nuevas del formulario en el informe semanal
@@ -13,7 +18,7 @@ Desde el informe del **lunes 14/12/2026** (semana 07/12-13/12; `INFORME_DATOS_NU
 Las cifras van también a la IA (`datos_formulario`), con indicadores nuevos para sus hallazgos y una aclaración en las reglas: los candidatos a vía oral no son pacientes que deban pasar a oral, porque el formulario no registra la evolución clínica.
 
 ### Agregado: subir con clasp en lugar de pegar
-`npm run subir` (`scripts/subir.js`, `.clasp.json`, `.claspignore`, `package.json`) corre las pruebas, compara el proyecto en vivo con el repositorio, sube `Codigo.gs`, `IA_PROA.gs` y `appsscript.json` y verifica que quedaron iguales. No sube si sobran o faltan archivos en vivo, ni si se editó algo en el editor que no está en el repositorio. Configuración en `docs/clasp.md`; falta el ID del proyecto en `.clasp.json`.
+`npm run subir` (`scripts/subir.js`, `.clasp.json`, `.claspignore`, `package.json`) corre las pruebas, compara el proyecto en vivo con el repositorio, sube `Codigo.gs`, `IA_PROA.gs` y `appsscript.json` y verifica que quedaron iguales. No sube si sobran o faltan archivos en vivo, ni si se editó algo en el editor que no está en el repositorio. Configuración en `docs/clasp.md`; `.clasp.json` lleva el ID de PROA ALERTAS (v1.36.28).
 
 ## [1.36.26] - 2026-11-30 (solo IA_PROA.gs)
 

@@ -27,7 +27,7 @@ Los activadores no cambian: dependen del nombre de las funciones, no de cómo ll
    ```
 3. Con la cuenta dueña de PROA ALERTAS, activa la **API de Google Apps Script** en https://script.google.com/home/usersettings.
 4. Inicia sesión: `npx clasp login`. Se abre el navegador; elige esa misma cuenta y acepta los permisos. La credencial queda en tu computador (`~/.clasprc.json`) y **nunca va al repositorio**.
-5. En el editor de PROA ALERTAS: **Configuración del proyecto** (engranaje) → **IDs** → copia el **ID de la secuencia de comandos** y reemplaza `PEGAR_AQUI_EL_ID_DEL_PROYECTO_PROA_ALERTAS` en `.clasp.json`. El ID no es secreto.
+5. `.clasp.json` ya trae el ID de PROA ALERTAS (`12mUy9Sq…`, el del enlace del proyecto en `CLAUDE.md`). Si algún día se crea otro proyecto, el ID está en **Configuración del proyecto** (engranaje) → **IDs**.
 6. Los archivos del editor deben llamarse **`Codigo`** e **`IA_PROA`**, sin tilde. Si uno se llama `Código`, cámbiale el nombre en el editor (⋮ → Cambiar nombre). La comparación te avisa si no coinciden.
 7. Revisa sin cambiar nada: `npm run comparar`.
 
