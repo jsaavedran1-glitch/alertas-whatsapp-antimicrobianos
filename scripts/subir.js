@@ -27,7 +27,9 @@ function clasp(args, cwd) {
   return correr(fs.existsSync(local) ? local : 'clasp', args, cwd);
 }
 function version(texto, variable) { var m = texto.match(new RegExp('var ' + variable + ' = ["\']([^"\']+)["\']')); return m ? m[1] : '?'; }
-function normal(t) { return t.replace(/\r\n/g, '\n').replace(/\s+$/, ''); }
+// El editor agrega un espacio a las lineas vacias al pegar (visto el 2026-11-30: 54 lineas " " en IA_PROA): los espacios al
+// final de linea no cuentan como diferencia.
+function normal(t) { return t.replace(/\r\n/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).join('\n').replace(/\s+$/, ''); }
 
 // 1. Pruebas
 ['test/dry-run.js', 'test/pie-firma.js'].forEach(function (p) {
@@ -65,6 +67,7 @@ ARCHIVOS.forEach(function (f) {
   if (vivo === repo) { console.log('   ' + f + ': igual' + etiqueta); return; }
   distintos.push(f);
   console.log('   ' + f + ': DISTINTO' + etiqueta);
+  if (f === 'appsscript.json') console.log('--- en vivo ---\n' + vivo + '\n--- repositorio ---\n' + repo + '\n---');
   // si ya se habia subido con este script y el vivo no es lo subido, alguien lo edito en el editor
   if (previa && previa[f] && previa[f] !== require('crypto').createHash('sha1').update(vivo).digest('hex')) editadosEnVivo.push(f);
   // primera subida (sin registro): misma version o una mas nueva en vivo, pero con otro contenido = cambios hechos en el editor
