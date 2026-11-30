@@ -62,6 +62,8 @@ var distintos = [], editadosEnVivo = [];
 // el mensaje de "editado" depende de si ya hubo una subida con este script
 ARCHIVOS.forEach(function (f) {
   var vivo = normal(fs.readFileSync(path.join(tmp, f), 'utf8')), repo = normal(fs.readFileSync(path.join(RAIZ, f), 'utf8'));
+  // el manifiesto se compara por contenido, no por formato ("dependencies": {\n  } en vivo = {} en el repositorio)
+  if (f === 'appsscript.json') { try { if (JSON.stringify(JSON.parse(vivo)) === JSON.stringify(JSON.parse(repo))) vivo = repo; } catch (e) {} }
   var v = f === 'Codigo.gs' ? 'VERSION_BOT' : f === 'IA_PROA.gs' ? 'VERSION_INFORME' : null;
   var etiqueta = v ? ' (en vivo v' + version(vivo, v) + ', repositorio v' + version(repo, v) + ')' : '';
   if (vivo === repo) { console.log('   ' + f + ': igual' + etiqueta); return; }
@@ -75,7 +77,13 @@ ARCHIVOS.forEach(function (f) {
     for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; };
   if (!previa && v && version(vivo, v) !== '?' && mayorOIgual(version(vivo, v), version(repo, v))) editadosEnVivo.push(f);
 });
-if (!distintos.length) { console.log('\n✅ El proyecto en vivo ya es igual al repositorio. Nada que subir.'); process.exit(0); }
+if (!distintos.length) {
+  // deja la huella de lo que hay en vivo, para detectar despues ediciones hechas en el editor
+  var huella = {};
+  ARCHIVOS.forEach(function (f) { huella[f] = require('crypto').createHash('sha1').update(normal(fs.readFileSync(path.join(RAIZ, f), 'utf8'))).digest('hex'); });
+  fs.writeFileSync(path.join(RAIZ, '.ultima-subida.json'), JSON.stringify(huella, null, 2) + '\n');
+  console.log('\n✅ El proyecto en vivo ya es igual al repositorio. Nada que subir.'); process.exit(0);
+}
 if (!subir) { console.log('\nPara subir: npm run subir'); process.exit(0); }
 if (editadosEnVivo.length && !forzar) {
   parar((previa ? 'Estos archivos se editaron en el editor de Apps Script después de la última subida: '
