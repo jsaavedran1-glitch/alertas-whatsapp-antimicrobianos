@@ -1352,7 +1352,6 @@ function conSemanaFicticia(fn) {
 var CIFRAS_SEMANA = '*📊 INFORME SEMANAL PROA · 16/11–22/11*\n' +
   '📝 7 solicitudes (sem. ant. 3) · 6 pacientes\n' +
   '💊 Mediana de días de tratamiento por antimicrobiano (pacientes): ERTAPENEM 7 d (3) · CASPOFUNGINA 14 d (1) · MEROPENEM 7 d (1) · VANCOMICINA 7 d (1)\n' +
-  '🔒 Restringidos: ERTAPENEM 7 d (3) · CASPOFUNGINA 14 d (1) · VANCOMICINA 7 d (1)\n' +
   '🏥 Servicios: UCI A 71% · Hosp. Medicina Interna 14% · Cirugía 14%\n' +
   '🧫 Empírico 57% (50% sin cultivos) · Etiológico 29% · Profiláctico 14% · 1 con profilaxis de más de 1 día\n' +
   '🧪 Restringidos con interconsulta a Infectología: 60%\n' +
@@ -1421,9 +1420,9 @@ prueba('informe semanal con IA: lectura con cifras de los datos; se descartan ci
         // el primer punto lo escribe el bot (v1.36.19), luego los hallazgos validos de la IA
         incluye(envios[0].message, CIFRAS_SEMANA + '\n\n*🤖 Lectura de la semana (IA)*\n• Las solicitudes pasaron de 3 a 7 y los pacientes de 3 a 6\n' +
           '• UCI A concentró el 71% de las solicitudes de la semana\n' +
-          '• Ertapenem tuvo una mediana de 7 días en 3 pacientes\n*Para el comité*\n' +
-          '• Revisar con UCI A la toma de cultivos antes del tratamiento empírico\n_Cifras del formulario; lectura automática para el comité PROA_');
+          '• Ertapenem tuvo una mediana de 7 días en 3 pacientes\n_Cifras del formulario; lectura automática para el comité PROA_');
         noIncluye(envios[0].message, '66%'); noIncluye(envios[0].message, 'abuso');
+        noIncluye(envios[0].message, 'Para el comité'); noIncluye(envios[0].message, 'Revisar con UCI A');
         // la peticion: modelo, esfuerzo, salida estructurada, respaldo; solo cifras agregadas, sin historias clinicas
         assert.strictEqual(peticiones.length, 1);
         var c = peticiones[0].cuerpo;
@@ -1488,7 +1487,7 @@ prueba('una sola medida de dias por antimicrobiano: mediana (o promedio con INFO
       try {
         var m = construirInformeProa_(LUNES_23_11, 7).mensaje;
         incluye(m, '💊 Promedio de días de tratamiento por antimicrobiano (pacientes): ERTAPENEM 10 d (3) · CASPOFUNGINA 14 d (1)');
-        incluye(m, '🔒 Restringidos: ERTAPENEM 10 d (3)'); noIncluye(m, 'Mediana');
+        noIncluye(m, 'Restringidos: '); noIncluye(m, 'Mediana');
       } finally { INFORME_MEDIDA = 'mediana'; }
     });
   } finally { global.PropertiesService = propsReal; }

@@ -2,6 +2,12 @@
 
 Todas las fechas en hora de Colombia (America/Bogota).
 
+## [1.36.26] - 2026-11-30 (solo IA_PROA.gs)
+
+### Retirado del informe semanal (decisión del referente)
+- La línea `🔒 Restringidos: VANCOMICINA 10 d (25) · …`.
+- El bloque `*Para el comité*` con las sugerencias de la IA. La IA las sigue escribiendo y quedan en la pestaña `INFORMES_PROA`; el mensaje solo lleva la lectura (frase de volumen y hallazgos).
+
 ## [1.36.25] - 2026-11-25 (solo Codigo.gs)
 
 ### Cambiado (decisión del referente): la línea de vía oral solo cuando el paciente es candidato

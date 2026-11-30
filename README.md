@@ -126,7 +126,7 @@ La IA ya **no opina caso por caso** (decisión del referente: el caso lo valora 
 
 - **Las cifras las calcula el código**, no la IA, a partir de todas las solicitudes del formulario (no solo restringidos): solicitudes (frente a la semana anterior) y pacientes; **mediana de días de tratamiento por antimicrobiano** (por paciente, solo los días de ese antimicrobiano; v1.36.2) con el número de pacientes, p. ej. `CEFEPIME 9 d (49)`. Con pocos pacientes, un tratamiento muy largo no la mueve. `INFORME_MEDIDA = "promedio"`, al inicio de `IA_PROA.gs`, cambia a promedio. Restringidos con la misma medida; servicios; empírico, etiológico y profiláctico (con el % de empíricos sin cultivos y, si hay, el de cultivos solicitados pendientes de toma); profilaxis de más de 1 día; interconsulta a Infectología en restringidos y los **tratamientos más largos**.
 - **Cómo se cuentan los días** (mismas reglas que el "⏱️ Con esta orden: N d" del caso PROA): para cada paciente con alguna orden en la semana se toma su última orden de la semana y se retrocede por sus órdenes anteriores (hasta 60 días): una orden anterior es parte del mismo tratamiento si termina (fecha + días ordenados + 3 días de tolerancia) en o después del inicio ya encontrado, y entonces el inicio se corre hacia atrás. Los días son los días calendario desde ese inicio hasta el fin de la última orden (incluye los días que faltan por administrar). En **Más largos** se suma el tratamiento continuo aunque cambie de antimicrobiano (antibacterianos y antifúngicos por separado; se muestra el mayor de cada paciente, los 3 mayores de la semana, con el servicio de su última orden); en el promedio por antimicrobiano, solo las órdenes de ese antimicrobiano.
-- **La IA solo escribe la lectura:** el bot la abre con `Las solicitudes pasaron de X a Y y los pacientes de A a B` y la IA agrega 2 o 3 hallazgos y hasta 2 sugerencias de programa para el comité (educación, auditoría de una molécula, protocolo, formulario), nunca sobre un paciente.
+- **La IA solo escribe la lectura:** el bot la abre con `Las solicitudes pasaron de X a Y y los pacientes de A a B` y la IA agrega 2 o 3 hallazgos y hasta 2 sugerencias de programa (educación, auditoría de una molécula, protocolo, formulario), nunca sobre un paciente. Desde la v1.36.26 las sugerencias no van en el mensaje: quedan en la pestaña `INFORMES_PROA`.
 - **El código revisa cada frase de la IA.** Descarta la que traiga una cifra que no esté en los datos (la IA no puede calcular ni inventar números) y la que tenga lenguaje de juicio ("inadecuado", "abuso", "mal uso"…). Lo descartado queda en la pestaña `INFORMES_PROA` con el motivo.
 - A la API **solo salen cifras agregadas**: sin historia clínica, nombres, camas ni médicos. Las HC de los tratamientos largos las pone el código en el mensaje y no van a la API.
 - Sin `ANTHROPIC_API_KEY`, o si la API falla, el informe sale igual, solo con las cifras.
@@ -139,7 +139,6 @@ Ejemplo con datos ficticios:
 *📊 INFORME SEMANAL PROA · 16/11–22/11*
 📝 6 solicitudes (sem. ant. 3) · 5 pacientes
 💊 Mediana de días de tratamiento por antimicrobiano (pacientes): ERTAPENEM 7 d (3) · CASPOFUNGINA 14 d (1) · MEROPENEM 7 d (1) · VANCOMICINA 7 d (1)
-🔒 Restringidos: ERTAPENEM 7 d (3) · CASPOFUNGINA 14 d (1) · VANCOMICINA 7 d (1)
 🏥 Servicios: UCI A 67% · Hosp. Medicina Interna 17% · Cirugía 17%
 🧫 Empírico 50% (67% sin cultivos) · Etiológico 33% · Profiláctico 17% · 1 con profilaxis de más de 1 día
 🧪 Restringidos con interconsulta a Infectología: 50%
@@ -149,8 +148,6 @@ Ejemplo con datos ficticios:
 • Las solicitudes pasaron de 3 a 6 y los pacientes de 3 a 5
 • UCI A concentró el 67% de las solicitudes de la semana
 • Ertapenem tuvo una mediana de 7 días en 3 pacientes
-*Para el comité*
-• Revisar con UCI A la toma de cultivos antes del tratamiento empírico
 _Cifras del formulario; lectura automática para el comité PROA_
 ```
 

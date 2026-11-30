@@ -29,7 +29,7 @@
 // ultimo numero y basta con pegar este. Si mayor.menor no coincide, la prueba y la pestana INFORMES_PROA lo dicen.
 // =====================================================================
 
-var VERSION_INFORME = "1.36.23";
+var VERSION_INFORME = "1.36.26";
 
 var INFORME_DIAS = 7;
 var INFORME_HORA = 7;                             // lunes, hora de Colombia
@@ -423,7 +423,7 @@ function mensajeInforme_(a, ant, ia) {
   var conPacientes = function(x) { return x.nombre + " " + f(x[campoMedida_()]) + " (" + x.pacientes + ")"; };
   lineas.push(E(0x1F48A) + " " + (INFORME_MEDIDA === "promedio" ? "Promedio" : "Mediana") + " de días de tratamiento por antimicrobiano (pacientes): " +
     a.antimicrobianos.slice(0, 4).map(conPacientes).join(" · "));
-  if (a.restringidos.length) lineas.push(E(0x1F512) + " Restringidos: " + a.restringidos.slice(0, 4).map(conPacientes).join(" · "));
+  // sin la linea de restringidos (decision del referente, 2026-11-30)
   lineas.push(E(0x1F3E5) + " Servicios: " + a.servicios.slice(0, 3).map(function(x) { return x.nombre + " " + x.porcentaje + "%"; }).join(" · "));
   // "(58% sin cultivos, 6% pendientes de toma)": los pendientes solo si hay
   var pendientes = a.indicacion.empiricos_pendientes_toma_pct ? ", " + a.indicacion.empiricos_pendientes_toma_pct + "% pendientes de toma" : "";
@@ -435,13 +435,10 @@ function mensajeInforme_(a, ant, ia) {
     lineas.push(E(0x23F3) + " Más largos: " + a.tratamientos_largos.slice(0, 3).map(function(x) { return "HC " + x.hc + " " + x.servicio + " *" + x.dias + " d*"; }).join(" · "));
   }
 
-  if (ia && ia.lectura && (ia.lectura.hallazgos.length || ia.lectura.sugerencias.length)) {
+  // sin el bloque "Para el comite" (decision del referente, 2026-11-30): las sugerencias de la IA quedan solo en INFORMES_PROA
+  if (ia && ia.lectura && ia.lectura.hallazgos.length) {
     lineas.push("", "*" + E(0x1F916) + " Lectura de la semana (IA)*", "• " + fraseVolumen_(a, ant));
     ia.lectura.hallazgos.forEach(function(h) { lineas.push("• " + h); });
-    if (ia.lectura.sugerencias.length) {
-      lineas.push("*Para el comité*");
-      ia.lectura.sugerencias.forEach(function(s) { lineas.push("• " + s); });
-    }
     lineas.push("_Cifras del formulario; lectura automática para el comité PROA_");
   }
   return lineas.join("\n");
