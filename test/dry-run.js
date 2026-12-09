@@ -246,15 +246,15 @@ prueba('mensaje: daptomicina con interconsulta, meropenem como acompanante, fech
   incluye(t, 'A419 · Sepsis, no especificada');
   incluye(t, '· HEMOCULTIVO · Etiológico · IAAS');
   incluye(t, 'Interconsulta a Infectología: Sí');
-  noIncluye(t, 'Sin interconsulta');
+  noIncluye(t, 'SIN INTERCONSULTA');
   noIncluye(t, 'Cambio de antimicrobiano');
   noIncluye(t, 'Ajuste renal');
-  incluye(t, '💊 DAPTOMICINA');
-  incluye(t, '420 mg (6 mg/kg) IV c/24 h');
-  assert.ok(/· \*14 d\* hasta \d\d\/\d\d(\n| )/.test(t) && !/hasta \d\d\/\d\d\/\d{4}/.test(t), t);
-  noIncluye(t, 'fuera del rango');
-  incluye(t, '➕ MEROPENEM 1000 mg (14,3 mg/kg) IV c/8 h · *7 d* hasta');
-  assert.strictEqual(t.split('💊').length - 1, 1, 'un solo restringido');
+  // formato del 2026-12-09: encabezado con el farmaco en negrita mayuscula y bloque "Orden nueva" en una sola linea
+  assert.ok(t.indexOf('🚨 CASO PROA · *DAPTOMICINA*\n') === 0, t);
+  assert.ok(/💊 Orden nueva: DAPTOMICINA 420 mg c\/24 h por 14 d \(hasta \d\d\/\d\d(\/\d{4})?\) \+ MEROPENEM 1000 mg c\/8 h por 7 d \(hasta \d\d\/\d\d(\/\d{4})?\)\n/.test(t), t);
+  incluye(t, '📅 Sin órdenes previas de daptomicina');
+  noIncluye(t, 'mg/kg)'); noIncluye(t, 'fuera del rango');
+  assert.strictEqual(t.split('💊').length - 1, 1, 'una sola linea de orden');
 });
 
 prueba('mensaje: ceftazidima/avibactam 750 mg, cambio, ajuste renal, sin interconsulta, N39.0', function () {
@@ -263,11 +263,11 @@ prueba('mensaje: ceftazidima/avibactam 750 mg, cambio, ajuste renal, sin interco
   incluye(t, 'N390 · Infeccion de vias urinarias');
   incluye(t, '· UROCULTIVO · Empírico · IAAS');
   incluye(t, '🔄 Cambio: Por antibiograma');
-  incluye(t, '⚠️ Sin interconsulta a Infectología');
+  incluye(t, '🔄 Cambio: Por antibiograma · ⚠️ *SIN INTERCONSULTA A INFECTOLOGÍA*');
   incluye(t, '💧 Ajuste renal: Sí');
   noIncluye(t, 'no requiere ajuste renal');
-  incluye(t, '750 mg (10,7 mg/kg) IV c/12 h');
-  incluye(t, '⚠️ Dosis fuera del rango de referencia (940-2500 mg/dosis o 30-65 mg/kg/dosis)');
+  incluye(t, 'Orden nueva: CEFTAZIDIMA / AVIBACTAM 750 mg c/12 h por 14 d');
+  incluye(t, '⚠️ CEFTAZIDIMA / AVIBACTAM: dosis fuera del rango de referencia (940-2500 mg/dosis o 30-65 mg/kg/dosis)');
   noIncluye(t, 'Acompañante');
 });
 
@@ -278,9 +278,9 @@ prueba('vancomicina en 2.o lugar con ceftazidima/avibactam: se muestra como rest
   var c = filtrarAntimicrobianosRestringidos({ namedValues: nv });
   assert.strictEqual(c.length, 2); assert.strictEqual(debeAlertar(c), true);
   var t = construirMensajeDesdeEvento({ namedValues: nv }, c);
-  incluye(t, '💊 CEFTAZIDIMA / AVIBACTAM');
-  incluye(t, '💊 VANCOMICINA');
-  incluye(t, 'VANCOMICINA 500 mg (7,1 mg/kg) IV c/12 h');
+  incluye(t, '🚨 CASO PROA · *CEFTAZIDIMA / AVIBACTAM + VANCOMICINA*');
+  incluye(t, 'Orden nueva: CEFTAZIDIMA / AVIBACTAM 750 mg c/12 h por 14 d');
+  incluye(t, '+ VANCOMICINA 500 mg c/12 h por 14 d');
   incluye(t, '(10-35 mg/kg/dosis)');
   noIncluye(t, 'Acompañante: VANCOMICINA');
   // vancomicina sola: ni mensaje ni envio
@@ -294,8 +294,8 @@ prueba('mensaje: pediatrico con peso en gramos, caspofungina en dosis unica', fu
   incluye(t, '· 4 meses · 7,5 kg');
   incluye(t, 'Hospitalización Pediatría · Cama 208');
   incluye(t, 'B377 · Candidiasis, no especificada');
-  incluye(t, '27 mg (3,6 mg/kg) IV Dosis única');
-  incluye(t, 'Dosis Unica');
+  incluye(t, 'Orden nueva: CASPOFUNGINA 27 mg Dosis única\n');
+  noIncluye(t, 'por Dosis');
   noIncluye(t, 'cada Dosis');
   noIncluye(t, 'fuera del rango');
   noIncluye(t, 'Verificar');
@@ -439,9 +439,9 @@ prueba('mensaje: campos ausentes salen como "-" y nunca como undefined', functio
   noIncluye(t, 'undefined'); noIncluye(t, 'NaN');
   incluye(t, 'HC -');
   incluye(t, 'HC - · - · -');
-  incluye(t, '💊 ERTAPENEM - - -');
+  incluye(t, '💊 Orden nueva: ERTAPENEM - - por -');
   incluye(t, '· -');
-  incluye(t, '⚠️ Sin interconsulta a Infectología');
+  incluye(t, '⚠️ *SIN INTERCONSULTA A INFECTOLOGÍA*');
 });
 
 // ---- Seguimiento, registro, huecos de las tablas y calidad de datos ----------
@@ -484,7 +484,8 @@ prueba('seguimiento: curso acumulado, solicitud repetida, otros previos y dias v
   incluye(t, 'ERTAPENEM: también solicitado hace 2 h');
   noIncluye(t, 'DAPTOMICINA');
   var msg = construirMensajeDesdeEvento(e, filtrarAntimicrobianosRestringidos(e));
-  incluye(msg, '🔁 Antes de esta orden:'); noIncluye(msg, '(esta orden)');
+  incluye(msg, '⏱️ *LLEVA 13 D DE ANTIMICROBIANOS (DESDE 01/11'); incluye(msg, 'CON ESTA ORDEN LLEGARÍA A 20 D*');
+  incluye(msg, '📅 Ya tenía orden de ertapenem del 14/11'); noIncluye(msg, '🔁 Antes de esta orden:');
   // 7 d ordenados estarian dentro de 5-7 d, pero el curso completo (20 d) supera el doble
   incluye(msg, '🔴 ERTAPENEM · *20 d* de antibiótico continuo: supera la referencia; revaluar duración');
   var hist = seguimientoPaciente(e).historia.join('\n');
@@ -533,7 +534,7 @@ prueba('seguimiento: dias calendario que cuadran con las fechas y sin tramos de 
   noIncluye(t, ' 0 d');
   var m = construirMensajeDesdeEvento(e, filtrarAntimicrobianosRestringidos(e));
   incluye(m, '🔴 ERTAPENEM · *66 d* de antibiótico continuo: supera la referencia');
-  incluye(m, '💊 ERTAPENEM 1000 mg (14,3 mg/kg) IV c/24 h · *7 d* hasta 22/11\n');   // fin contado desde la solicitud
+  incluye(m, '💊 Orden nueva: ERTAPENEM 1000 mg c/24 h por 7 d (hasta 22/11');   // fin contado desde la solicitud
 });
 
 prueba('mismo dia: combinaciones en formularios separados se suman (tambien marcadas CAMBIO); misma familia o mismo antimicrobiano reemplazan', function () {
@@ -580,7 +581,7 @@ prueba('mismo dia: combinaciones en formularios separados se suman (tambien marc
   assert.deepStrictEqual(seguimientoPaciente(e3).delDia.map(function (am) { return am.nombre; }), ['CEFEPIME']);
   noIncluye(analisisPertinenciaDesdeEvento(e3).lineas.join('\n'), 'no tiene actividad frente a gramnegativos');
   var m3 = construirMensajeDesdeEvento(e3, filtrarAntimicrobianosRestringidos(e3));
-  incluye(m3, '➕ CEFEPIME 2000 mg (28,6 mg/kg)'); incluye(m3, '· *7 d* hasta 12/11 · otra solicitud de hoy');
+  incluye(m3, 'Orden nueva: VANCOMICINA 1000 mg c/12 h por 7 d (hasta 12/11'); incluye(m3, '+ CEFEPIME 2000 mg c/8 h por 7 d');
   incluye(m3, 'terapia empírica combinada (VANCOMICINA + CEFEPIME)'); noIncluye(m3, 'Antibiótico en curso');
   // sin el otro formulario, la vancomicina si queda sola
   var e3b = eventoSeguimiento('05/11/2026 14:00:00', '889099', 'N390', [['VANCOMICINA', '1000', '12', '7']]);
@@ -608,7 +609,12 @@ prueba('formularios separados entre dias: lo que sigue dentro de sus dias se inf
   var seg = seguimientoPaciente(e);
   assert.deepStrictEqual(seg.dentroDeDias.map(function (x) { return x.nombre; }), ['VANCOMICINA', 'CEFEPIME']);
   incluye(seg.lineas.join('\n'), linea); noIncluye(seg.lineas.join('\n'), 'PIPERACILINA / TAZOBACTAM desde');
-  incluye(construirMensajeDesdeEvento(e, filtrarAntimicrobianosRestringidos(e)), linea);
+  // v1.36.29: en el caso PROA van como "Otros antibioticos ordenados segun el formulario", con la fecha de la primera orden
+  // encadenada de cada uno (sin la piperacilina, ya vencida) y los dias de cualquier antimicrobiano en una sola cadena
+  var mOtros = construirMensajeDesdeEvento(e, filtrarAntimicrobianosRestringidos(e));
+  incluye(mOtros, '⏱️ *LLEVA 18 D DE ANTIMICROBIANOS (DESDE 14/10'); incluye(mOtros, 'CON ESTA ORDEN LLEGARÍA A 25 D*');
+  incluye(mOtros, 'Otros antibióticos ordenados según el formulario:\n• CEFEPIME desde 20/10');
+  incluye(mOtros, '\n• VANCOMICINA desde 24/10'); noIncluye(mOtros, 'PIPERACILINA'); noIncluye(mOtros, '💉'); noIncluye(mOtros, 'Ya terminados');
   // v1.36.24: en la revision de duracion ya no va (decision del referente); los dias no cambian (cada orden hasta la siguiente)
   var r = revisionProlongado(e, []);
   incluye(r.bloque.join('\n'), '3. VANCOMICINA 24/10/2026-01/11/2026 · 8 d\n4. AMIKACINA 1000 mg IV c/24 h 01/11/2026-08/11/2026 · 7 d (esta orden)');
@@ -620,6 +626,50 @@ prueba('formularios separados entre dias: lo que sigue dentro de sus dias se inf
   var e2 = eventoSeguimiento('01/11/2026 10:00:00', '889011', 'J189', [['VANCOMICINA', '1000', '12', '7']]);
   assert.deepStrictEqual(seguimientoPaciente(e2).dentroDeDias.map(function (x) { return x.nombre; }), ['MEROPENEM']);
   incluye(seguimientoPaciente(e2).lineas.join('\n'), '💉 MEROPENEM no viene en esta orden; si no se suspendió, sigue hasta 04/11/2026');
+});
+
+prueba('formato CASO PROA del 2026-12-09: HC 21173027 (rifampicina) y HC 13956958 (caspofungina), reconstruidos del formulario', function () {
+  var filas = HOJAS['Respuestas de formulario 1']._filas;
+  // HC 21173027: antimicrobianos desde el 16/11 (meropenem, linezolid) y caspofungina desde el 24/11; orden nueva del 08/12.
+  // Los dias de las ordenes previas son supuestos (el export solo dice "desde"): lo que importa es la cadena y la vigencia.
+  filas.push(filaMatriz('16/11/2026 10:00:00', '21173027', [['MEROPENEM', '1000', '8', '28'], ['LINEZOLID', '600', '12', '28']]));
+  filas.push(filaMatriz('24/11/2026 10:00:00', '21173027', [['CASPOFUNGINA', '50', '24', '21']]));
+  var e = eventoSeguimiento('08/12/2026 10:00:00', '21173027', 'M464', [['RIFAMPICINA', '300', '12', '21'], ['CIPROFLOXACINO', '500', '12', '21']]);
+  e.namedValues[CAMPOS.PESO_KG] = ['60']; e.namedValues[CAMPOS.EDAD_ANIOS] = ['74']; e.namedValues[CAMPOS.INTERCONSULTA] = ['No'];
+  var m = construirMensajeDesdeEvento(e, filtrarAntimicrobianosRestringidos(e));
+  assert.ok(m.indexOf('🚨 CASO PROA · *RIFAMPICINA*\n') === 0, m);
+  incluye(m, '⚠️ *SIN INTERCONSULTA A INFECTOLOGÍA*');
+  assert.ok(/\n💊 Orden nueva: RIFAMPICINA 300 mg c\/12 h por 21 d \(hasta 29\/12(\/2026)?\) \+ CIPROFLOXACINO 500 mg c\/12 h por 21 d\n/.test(m), m);
+  incluye(m, '\n📅 Sin órdenes previas de rifampicina\n');
+  incluye(m, '\n⏱️ *LLEVA 22 D DE ANTIMICROBIANOS (DESDE 16/11');
+  incluye(m, 'CON ESTA ORDEN LLEGARÍA A 43 D*\n');
+  assert.ok(/Otros antibióticos ordenados según el formulario:\n• MEROPENEM desde 16\/11(\/2026)?\n• LINEZOLID desde 16\/11(\/2026)?\n• CASPOFUNGINA desde 24\/11/.test(m), m);
+  ['antifúngico continuo', 'en curso', 'Ya terminados', '🔁', 'Por antimicrobiano'].forEach(function (x) { noIncluye(m, x); });
+
+  // HC 13956958: caspofungina con orden previa del 01/12 (7 d); meropenem encadenado (27/11, 29/11, 05/12), linezolid y
+  // vancomicina vigentes; piperacilina/tazobactam (27/11, 7 d) y cefepime (24/11, 14 d) vencidos. Cadena desde el 24/11.
+  filas.push(filaMatriz('24/11/2026 09:00:00', '13956958', [['CEFEPIME', '2000', '8', '14']]));
+  filas.push(filaMatriz('27/11/2026 09:00:00', '13956958', [['MEROPENEM', '1000', '8', '3'], ['PIPERACILINA / TAZOBACTAM', '4500', '6', '7']]));
+  filas.push(filaMatriz('29/11/2026 09:00:00', '13956958', [['MEROPENEM', '1000', '8', '7']]));
+  filas.push(filaMatriz('30/11/2026 09:00:00', '13956958', [['VANCOMICINA', '1000', '12', '10']]));
+  filas.push(filaMatriz('01/12/2026 09:00:00', '13956958', [['CASPOFUNGINA', '50', '24', '7']]));
+  filas.push(filaMatriz('05/12/2026 09:00:00', '13956958', [['MEROPENEM', '1000', '8', '21'], ['LINEZOLID', '600', '12', '21']]));
+  var e2 = eventoSeguimiento('09/12/2026 11:56:00', '13956958', 'A419', [['CASPOFUNGINA', '50', '24', '21']]);
+  e2.namedValues[CAMPOS.PESO_KG] = ['80']; e2.namedValues[CAMPOS.INTERCONSULTA] = ['No'];
+  var m2 = construirMensajeDesdeEvento(e2, filtrarAntimicrobianosRestringidos(e2));
+  assert.ok(m2.indexOf('🚨 CASO PROA · *CASPOFUNGINA*\n') === 0, m2);
+  incluye(m2, '\n📅 Ya tenía orden de caspofungina del 01/12');
+  incluye(m2, ' por 7 d\n');
+  incluye(m2, '\n⏱️ *LLEVA 15 D DE ANTIMICROBIANOS (DESDE 24/11'); incluye(m2, 'CON ESTA ORDEN LLEGARÍA A 36 D*');
+  assert.ok(/Otros antibióticos ordenados según el formulario:\n• MEROPENEM desde 27\/11(\/2026)?\n• VANCOMICINA desde 30\/11(\/2026)?\n• LINEZOLID desde 05\/12/.test(m2), m2);
+  ['PIPERACILINA', 'CEFEPIME', 'Ya terminados'].forEach(function (x) { noIncluye(m2, x); });
+
+  // hueco de mas de 3 dias entre el vencimiento y la siguiente orden: corta la cadena
+  filas.push(filaMatriz('01/10/2026 09:00:00', '13956999', [['MEROPENEM', '1000', '8', '7']]));   // vence el 08/10
+  filas.push(filaMatriz('12/10/2026 09:00:00', '13956999', [['MEROPENEM', '1000', '8', '7']]));   // hueco de 4 d: nueva cadena
+  var e3 = eventoSeguimiento('19/10/2026 09:00:00', '13956999', 'N390', [['ERTAPENEM', '1000', '24', '14']]);
+  var m3 = construirMensajeDesdeEvento(e3, filtrarAntimicrobianosRestringidos(e3));
+  incluye(m3, '⏱️ *LLEVA 7 D DE ANTIMICROBIANOS (DESDE 12/10'); noIncluye(m3, 'Otros antibióticos');   // meropenem venció el 19/10
 });
 
 prueba('formulario del 2026-11-23: frecuencias nuevas, fenotipo, terapia de reemplazo renal y via oral', function () {
@@ -892,8 +942,8 @@ prueba('tratamiento prolongado: 3 o mas solicitudes seguidas y mas de 10 d, al m
       incluye(ultima()[col('Detalle')], '2. MEROPENEM 23/10/2026-01/11/2026 · 9 d\n3. CEFEPIME');
       // con restringido: el caso PROA sale de inmediato con la lista de prescripciones; la revision no se repite
       notificarNuevaRespuesta(eventoSeguimiento('01/11/2026 10:00:00', '888001', 'J189', [['ERTAPENEM', '1000', '24', '7']]));
-      assert.strictEqual(envios.length, 2); incluye(envios[1].message, '*🚨 CASO PROA · Ertapenem*'); noIncluye(envios[1].message, '📆');
-      incluye(envios[1].message, '⏱️ Con esta orden: *23 d* de antibiótico continuo');
+      assert.strictEqual(envios.length, 2); incluye(envios[1].message, '🚨 CASO PROA · *ERTAPENEM*'); noIncluye(envios[1].message, '📆');
+      incluye(envios[1].message, 'CON ESTA ORDEN LLEGARÍA A 23 D*');
       assert.strictEqual(ultima()[col('Enviado al grupo')], 'NO'); incluye(ultima()[col('Destino')], 'tiene restringido');
       notificarNuevaRespuesta(e6);
       assert.strictEqual(envios.length, 3); incluye(envios[2].message, '*📆 REVISIÓN DE DURACIÓN DE TTO*\n🟡 *HC 888006');
@@ -999,19 +1049,19 @@ prueba('restringido: caso PROA solo si supera 14 d con esta orden; sin listado: 
       assert.strictEqual(ultima()[col('Enviado al grupo')], 'NO'); incluye(ultima()[col('Destino')], 'no se envía: 7 d (caso PROA desde más de 14 d)');
       // primera orden por 21 d: sale (cuenta la orden)
       notificarNuevaRespuesta(eventoSeguimiento('01/11/2026 10:00:00', '888013', 'L031', [['ERTAPENEM', '1000', '24', '21']]));
-      assert.strictEqual(envios.length, 1); incluye(envios[0].message, '*🚨 CASO PROA · Ertapenem*');
+      assert.strictEqual(envios.length, 1); incluye(envios[0].message, '🚨 CASO PROA · *ERTAPENEM*');
       // lleva 10 d y piden 7 mas: 17 d, sale
       envios.length = 0;
       filas.push(filaMatriz('22/10/2026 10:00:00', '888014', [['ERTAPENEM', '1000', '24', '10']]));
       notificarNuevaRespuesta(eventoSeguimiento('01/11/2026 10:00:00', '888014', 'L031', [['ERTAPENEM', '1000', '24', '7']]));
-      assert.strictEqual(envios.length, 1); incluye(envios[0].message, '⏱️ Con esta orden: *17 d* de antibiótico continuo');
+      assert.strictEqual(envios.length, 1); incluye(envios[0].message, 'CON ESTA ORDEN LLEGARÍA A 17 D*');
       // el caso de la fila 7638 (66 d): sale el caso PROA y no la revision
       envios.length = 0;
       filas.push(filaMatriz('17/09/2026 08:00:00', '888010', [['ERTAPENEM', '1000', '24', '21']]));
       filas.push(filaMatriz('08/10/2026 08:00:00', '888010', [['MEROPENEM', '1000', '8', '14']]));
       filas.push(filaMatriz('22/10/2026 19:47:19', '888010', [['ERTAPENEM', '1000', '24', '21']]));   // sigue vigente con la tolerancia
       notificarNuevaRespuesta(eventoSeguimiento('15/11/2026 10:00:00', '888010', 'L031', [['ERTAPENEM', '1000', '24', '7']]));
-      assert.strictEqual(envios.length, 1); incluye(envios[0].message, '⏱️ Con esta orden: *66 d* de antibiótico continuo');
+      assert.strictEqual(envios.length, 1); incluye(envios[0].message, 'CON ESTA ORDEN LLEGARÍA A 66 D*');
       incluye(ultima()[col('Destino')], 'tiene restringido');
       // fuera del listado (meropenem): el caso PROA de hace una hora cuenta para la regla de 7 dias (v1.36.14) y la revision no sale
       envios.length = 0;
@@ -1072,8 +1122,8 @@ prueba('caso PROA solo con datos (produccion): ubicacion y diagnostico arriba, s
     nv[SLOTS[0].frecuencia] = ['24']; nv[SLOTS[0].dias] = ['21'];   // mas de 14 d: genera caso PROA
     var e = { namedValues: nv };
     var m = construirMensajeDesdeEvento(e, filtrarAntimicrobianosRestringidos(e));
-    incluye(m, '*🚨 CASO PROA · Ertapenem*\n📍 Hospitalización General Adulto (Salud Mental) · Cama 7\n📋 L031');
-    incluye(m, '\n📄 HC 777009 · 62 años · 70 kg · Ortopedia\n🦠 BLEE · SECRECIÓN · Etiológico · COMUNIDAD\n⚠️ Sin interconsulta a Infectología\n\n💊 ERTAPENEM');
+    incluye(m, '🚨 CASO PROA · *ERTAPENEM*\n📍 Hospitalización General Adulto (Salud Mental) · Cama 7\n📋 L031');
+    incluye(m, '\n📄 HC 777009 · 62 años · 70 kg · Ortopedia\n🦠 BLEE · SECRECIÓN · Etiológico · COMUNIDAD\n⚠️ *SIN INTERCONSULTA A INFECTOLOGÍA*\n\n💊 Orden nueva: ERTAPENEM');
     ['Se sugiere', 'Acorde', '📏', '🟢', 'indicado', '🏥'].forEach(function (x) { noIncluye(m, x); });
     // sin IA (sin ANTHROPIC_API_KEY) no se llama a ninguna API; el registro sigue guardando el analisis de las tablas
     var P = { GREENAPI_ID_INSTANCE: '1', GREENAPI_API_TOKEN: 't', GREENAPI_GROUP_CHATID: '111@g.us', GREENAPI_API_URL: 'https://greenapi.test' };
@@ -1411,7 +1461,7 @@ prueba('informe semanal: cifras de la semana calculadas por el codigo, sin IA si
         // el activador envia a PRUEBA BOT por defecto y deja la fila en INFORMES_PROA
         enviarInforme_(LUNES_23_11);
         assert.strictEqual(envios.length, 1); assert.strictEqual(envios[0].chatId, CHAT_PRUEBA_BOT);
-        assert.strictEqual(envios[0].message, CIFRAS_SEMANA + '\n\n_Ecosistema de Vigilancia Digital Servicio Farmacéutico · QF JPSN_');
+        assert.strictEqual(envios[0].message, CIFRAS_SEMANA + '\n\n_Ecosistema de Vigilancia Digital · Servicio Farmacéutico · QF JPSN_');
         var fila = HOJAS['INFORMES_PROA']._filas[1];
         assert.deepStrictEqual(HOJAS['INFORMES_PROA']._filas[0], ENCABEZADOS_INFORMES);
         assert.strictEqual(fila[1], '16/11–22/11'); assert.strictEqual(fila[2], 'PRUEBA BOT'); assert.strictEqual(fila[3], 'SI');
@@ -1603,7 +1653,7 @@ prueba('indicador mensual: solicitudes "POR INTERVENCION PROA" solo del mes cerr
       enviarIndicadorMensual_(new Date(2026, 11, 1, 7, 0, 0));
       assert.strictEqual(peticiones.length, 0);
       assert.strictEqual(envios.length, 1); assert.strictEqual(envios[0].chatId, CHAT_PRUEBA_BOT);
-      assert.strictEqual(envios[0].message, esperado + '\n\n_Ecosistema de Vigilancia Digital Servicio Farmacéutico · QF JPSN_');
+      assert.strictEqual(envios[0].message, esperado + '\n\n_Ecosistema de Vigilancia Digital · Servicio Farmacéutico · QF JPSN_');
       var f = HOJAS['INFORMES_PROA']._filas[1];
       assert.strictEqual(f[1], 'noviembre 2026 (indicador mensual)'); assert.strictEqual(f[2], 'PRUEBA BOT'); assert.strictEqual(f[3], 'SI');
       assert.strictEqual(f[4], esperado); assert.strictEqual(f[5], ''); assert.strictEqual(f[10], 'Código v' + VERSION_BOT + ' · IA_PROA v' + VERSION_INFORME);
