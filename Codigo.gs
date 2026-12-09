@@ -1,5 +1,5 @@
 // Version del codigo; sale en las funciones de prueba para saber que version esta pegada en el editor.
-var VERSION_BOT = '1.36.25';
+var VERSION_BOT = '1.36.29';
 
 var CONFIG = {
   SPREADSHEET_ID: '1ZsjuygpRz1wPhCRxmL8LPLTNOo8kujGXplX8JRs6SZY',
@@ -1599,6 +1599,9 @@ function seguimientoPaciente(e) {
     solicitudes.sort(function(a, b) { return a.fecha.getTime() - b.fecha.getTime(); });
     res.previas = solicitudes.length;
     res.historia = solicitudes.map(function(x) { return x.texto; });
+    // Todas las ordenes previas (de la mas reciente a la mas antigua) para la cadena del caso PROA (v1.36.29)
+    res.ordenes = previas.slice();
+    res.ahora = ahora.getTime();
 
     // Inicio del tratamiento continuo y dias calendario: la regla compartida con el informe semanal.
     var inicioContinuo = function(lista) { return inicioTratamientoContinuo(lista, ahora.getTime()); };
@@ -2136,11 +2139,12 @@ function frecuenciaHoras(valor) {
 }
 
 // "1000 mg (14,3 mg/kg) IV c/24 h"
-function esquemaCorto(am) {
+// sinMgKg: formato de la orden nueva del caso PROA (v1.36.29): dosis y frecuencia, sin mg/kg ni via.
+function esquemaCorto(am, sinMgKg) {
   var dosisNum = numeroONulo(am.dosis);
   var dosis = (dosisNum !== null) ? formatoNumero(dosisNum, 2) + ' mg' : am.dosis;
-  if (am.mgKg !== null && am.mgKg !== undefined) dosis += ' (' + formatoNumero(am.mgKg, 1) + ' mg/kg)';
-  return dosis + ' ' + viaCorta(am.via) + ' ' + frecuenciaCorta(am.frecuencia);
+  if (!sinMgKg && am.mgKg !== null && am.mgKg !== undefined) dosis += ' (' + formatoNumero(am.mgKg, 1) + ' mg/kg)';
+  return dosis + ' ' + (sinMgKg ? '' : viaCorta(am.via) + ' ') + frecuenciaCorta(am.frecuencia);
 }
 
 // "7 d hasta 23/11/2026"
@@ -2178,11 +2182,82 @@ function lineasPaciente(campo, pesoKg) {
   var conInterconsulta = esSi(campo('INTERCONSULTA'));
   if (String(campo('INDICACION')).toUpperCase() === 'CAMBIO') {
     lineas.push(E(0x1F504) + ' Cambio: ' + capitalizar(campo('RAZON_CAMBIO')) + ' · ' +
-      (conInterconsulta ? E(0x1F9EA) + ' Infectología: Sí' : E(0x26A0) + E(0xFE0F) + ' Sin interconsulta a Infectología'));
+      (conInterconsulta ? E(0x1F9EA) + ' Infectología: Sí' : E(0x26A0) + E(0xFE0F) + ' *SIN INTERCONSULTA A INFECTOLOGÍA*'));
   } else {
-    lineas.push(conInterconsulta ? E(0x1F9EA) + ' Interconsulta a Infectología: Sí' : E(0x26A0) + E(0xFE0F) + ' Sin interconsulta a Infectología');
+    lineas.push(conInterconsulta ? E(0x1F9EA) + ' Interconsulta a Infectología: Sí' : E(0x26A0) + E(0xFE0F) + ' *SIN INTERCONSULTA A INFECTOLOGÍA*');
   }
   return lineas;
+}
+
+// Bloque de ordenes del caso PROA (formato aprobado el 2026-12-09, v1.36.29). Solo lee el formulario (no Dinamica): los dias
+// son formulados. Devuelve { ordenNueva, previa, lleva, otros }:
+// - lleva: dias corridos desde el inicio de la cadena continua de ordenes de CUALQUIER antimicrobiano (hueco de mas de
+//   CONFIG.SEGUIMIENTO_TOLERANCIA_DIAS dias entre el vencimiento y la siguiente orden la corta; regla compartida
+//   inicioTratamientoContinuo) y a cuantos llegaria con los dias de esta orden.
+// - previa: la ultima orden previa del MISMO farmaco (los restringidos de esta solicitud), o "Sin ordenes previas de ...".
+// - otros: antimicrobianos que no vienen en esta orden y cuya ultima orden sigue vigente, con la fecha de la primera orden
+//   encadenada de ese farmaco. Las ya vencidas no se listan; una orden posterior de otro antimicrobiano no las quita (el bot
+//   no sabe si se suspendieron: solo lee el formulario).
+function bloqueCadenaCasoProa(e, coincidencias, acompanantes, fechaSolicitud) {
+  var E = function(cp) { return String.fromCodePoint(cp); };
+  var seg = seguimientoPaciente(e), ordenes = seg.ordenes || [];
+  var ahora = seg.ahora || (fechaSolicitud ? fechaSolicitud.getTime() : Date.now()), hoyCal = diaCalendario(ahora);
+  var esquemas = coincidencias.concat(acompanantes);
+
+  // Orden nueva: "RIFAMPICINA 300 mg c/12 h por 21 d (hasta 29/12) + CIPROFLOXACINO 500 mg c/12 h por 21 d".
+  // "(hasta dd/mm)" va en la primera y solo se repite si la fecha cambia.
+  var ultimoFin = '';
+  var ordenNueva = esquemas.map(function(am) {
+    var dias = numeroONulo(am.dias), desde = am.fecha || fechaSolicitud;
+    var txt = String(am.nombre).toUpperCase() + ' ' + esquemaCorto(am, true) + ' por ';
+    if (dias === null) {   // "Dosis única" ya va en la frecuencia
+      var textoDias = String(am.dias || '-').trim() || '-';
+      return /dosis/i.test(textoDias) ? txt.replace(/ por $/, '') : txt + textoDias;
+    }
+    txt += formatoNumero(dias, 0) + ' d';
+    var fin = String(fechaFin(dias, desde)).replace(/\/\d{4}$/, '');
+    if (fin && fin !== ultimoFin) { txt += ' (hasta ' + fin + ')'; ultimoFin = fin; }
+    return txt;
+  }).join(' + ');
+
+  // Orden previa del mismo farmaco
+  var previa = coincidencias.map(function(am) {
+    var nombre = String(am.nombre).toLowerCase();
+    var ant = ordenes.filter(function(p) { return p.nombre === am.nombre; })[0];
+    if (!ant) return 'Sin órdenes previas de ' + nombre;
+    return 'Ya tenía orden de ' + nombre + ' del ' + fechaCorta(ant.fecha) + (ant.dias ? ' por ' + formatoNumero(ant.dias, 0) + ' d' : '');
+  }).join(' · ') || 'Sin órdenes previas';
+
+  // Cadena continua de cualquier antimicrobiano
+  var inicio = inicioTratamientoContinuo(ordenes, ahora), lleva = diaCalendario(ahora) - diaCalendario(inicio);
+  var maxDias = 0;
+  leerSlots(e).forEach(function(am) { var n = numeroONulo(am.dias); if (n !== null && n > maxDias) maxDias = n; });
+  var textoLleva;
+  if (lleva < 1) {
+    textoLleva = 'SIN ANTIMICROBIANOS PREVIOS' + (maxDias > 0 ? ' · CON ESTA ORDEN LLEGARÍA A ' + formatoNumero(maxDias, 0) + ' D' : '');
+  } else {
+    textoLleva = 'LLEVA ' + formatoNumero(lleva, 0) + ' D DE ANTIMICROBIANOS (DESDE ' + fechaCorta(new Date(inicio)) + ')' +
+      (maxDias > 0 ? ' · CON ESTA ORDEN LLEGARÍA A ' + formatoNumero(lleva + maxDias, 0) + ' D' : '');
+  }
+
+  // Otros antimicrobianos con orden vigente
+  var enEsta = {}, nombresEsta = esquemas.map(function(am) { return am.nombre; }).concat(leerSlots(e).map(function(am) { return am.nombre; }));
+  nombresEsta.forEach(function(n) { enEsta[n] = true; });
+  var vistos = {}, otros = [];
+  ordenes.forEach(function(p) {   // de la mas reciente a la mas antigua
+    if (enEsta[p.nombre] || vistos[p.nombre]) return;
+    vistos[p.nombre] = true;
+    var d0 = diaCalendario(p.fecha.getTime());
+    if (d0 === hoyCal || !p.dias || d0 + p.dias <= hoyCal) return;
+    var desde = inicioTratamientoContinuo(ordenes.filter(function(q) { return q.nombre === p.nombre; }), ahora);
+    otros.push({ nombre: p.nombre, desde: desde });
+  });
+  otros.sort(function(a, b) { return a.desde - b.desde; });   // estable: empate = orden en el formulario
+  var lineasOtros = otros.length ? ['Otros antibióticos ordenados según el formulario:'].concat(otros.map(function(o) {
+    return '• ' + String(o.nombre).toUpperCase() + ' desde ' + fechaCorta(new Date(o.desde));
+  })) : [];
+
+  return { ordenNueva: ordenNueva, previa: previa, lleva: E(0x23F1) + E(0xFE0F) + ' *' + textoLleva + '*', otros: lineasOtros };
 }
 
 // Mensaje del caso PROA: datos del paciente, esquema, prescripciones del tratamiento continuo y avisos; con
@@ -2213,8 +2288,8 @@ function construirMensajeDesdeEvento(e, coincidenciasOpt) {
   var cuerpoAnalisis = analisis.lineas.slice(1);
   var nivel = (analisis.nivel === undefined || analisis.nivel === null) ? -1 : analisis.nivel;
 
-  var lineas = ['*' + E(0x1F6A8) + ' CASO PROA · ' +
-    (coincidencias.map(function(am) { return capitalizar(am.nombre); }).join(' + ') || 'Antimicrobiano restringido') + '*'];
+  var lineas = [E(0x1F6A8) + ' CASO PROA · *' +
+    (coincidencias.map(function(am) { return String(am.nombre).toUpperCase(); }).join(' + ') || 'ANTIMICROBIANO RESTRINGIDO') + '*'];
   if (nivel >= 0) lineas.push(color[nivel] + ' *' + capitalizar(ETIQUETA_NIVEL[nivel]) + '*');
   lineasPaciente(campo, pesoKg).forEach(function(l) { lineas.push(l); });
   var tipoIndicacion = tipoIndicacionTexto(campo('TIPO_INDICACION'));
@@ -2240,21 +2315,22 @@ function construirMensajeDesdeEvento(e, coincidenciasOpt) {
   }
 
   lineas.push('');
+  var cadena = bloqueCadenaCasoProa(e, coincidencias, acompanantes, fechaSolicitud);
+  lineas.push(E(0x1F48A) + ' Orden nueva: ' + cadena.ordenNueva);
   coincidencias.forEach(function(am) {
-    lineas.push(E(0x1F48A) + ' ' + am.nombre + ' ' + esquemaCorto(am) + ' · ' + diasCorto(am.dias, fechaSolicitud).replace(/^(\d+ d)\b/, '*$1*'));
-    if (am.ev.revisar) lineas.push('   ' + adv + ' Dosis fuera del rango de referencia (' + am.ev.referencia + ')');
+    if (am.ev.revisar) lineas.push('   ' + adv + ' ' + am.nombre + ': dosis fuera del rango de referencia (' + am.ev.referencia + ')');
     var avisoDosis = avisoDosisEspecifico(am, pesoKg, esquemas);
     if (avisoDosis) lineas.push('   ' + adv + ' ' + avisoDosis);
     if (avisoFrecuencia(am)) lineas.push('   ' + adv + ' ' + avisoFrecuencia(am));
   });
   acompanantes.forEach(function(am) {
-    lineas.push(E(0x2795) + ' ' + am.nombre + ' ' + esquemaCorto(am) + ' · ' + diasCorto(am.dias, am.fecha || fechaSolicitud).replace(/^(\d+ d)\b/, '*$1*') +
-      (am.delDia ? ' · otra solicitud de hoy' : ''));
     if (avisoFrecuencia(am)) lineas.push('   ' + adv + ' ' + avisoFrecuencia(am));
   });
+  lineas.push(E(0x1F4C5) + ' ' + cadena.previa);
+  lineas.push(cadena.lleva);
   var viaOral = lineaViaOral(e, esquemas);
   if (viaOral) lineas.push(viaOral);
-  seguimientoPaciente(e).lineas.forEach(function(l) { lineas.push(l); });
+  if (cadena.otros.length) { lineas.push(''); cadena.otros.forEach(function(l) { lineas.push(l); }); }
 
   if (cuerpoAnalisis.length) lineas.push('');
   cuerpoAnalisis.forEach(function(l) { lineas.push(l); });
@@ -2289,7 +2365,7 @@ function enviarAlertaWhatsApp(mensaje, opciones) {
     return { ok: false };
   }
   var firmaBot = props.getProperty('GREENAPI_BOT_LABEL') || 'Bot PROA Antimicrobianos HDV';
-  var pieBot = '_Ecosistema de Vigilancia Digital Servicio Farmacéutico · QF JPSN_';
+  var pieBot = '_Ecosistema de Vigilancia Digital · Servicio Farmacéutico · QF JPSN_';
   var mensajeFirmado = (opciones.sinFirma ? mensaje : '*' + firmaBot + '*' + '\n\n' + mensaje) + '\n\n' + pieBot;
   var url = props.getProperty('GREENAPI_API_URL') + '/waInstance' + idInstance + '/sendMessage/' + apiToken;
   var payload = { chatId: chatId, message: mensajeFirmado };

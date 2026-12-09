@@ -2,6 +2,20 @@
 
 Todas las fechas en hora de Colombia (America/Bogota).
 
+## [1.36.29] - 2026-12-09 (solo Codigo.gs)
+
+### Cambiado (formato aprobado por el referente el 2026-12-09): mensaje «CASO PROA»
+- Encabezado: `🚨 CASO PROA · *FÁRMACO*` (el nombre en negrita y mayúscula; el resto, sin negrita) y `⚠️ *SIN INTERCONSULTA A INFECTOLOGÍA*` en negrita mayúscula. Se conservan las demás líneas del encabezado.
+- Bloque nuevo de órdenes (`bloqueCadenaCasoProa()`), que reemplaza las líneas 💊/➕ por antimicrobiano, `🔁 Antes de esta orden`, `⏱️ Con esta orden`, `Por antimicrobiano`, «Antifúngico/Antibiótico en curso», «Ya terminados» y «no vienen en esta orden»:
+  - `💊 Orden nueva: A 300 mg c/12 h por 21 d (hasta 29/12) + B 500 mg c/12 h por 21 d` (sin mg/kg ni vía; «(hasta dd/mm)» en la primera y solo se repite si la fecha cambia). Los avisos de dosis y de frecuencia siguen debajo, como sublíneas.
+  - `📅 Ya tenía orden de X del dd/mm por N d` (última orden previa del mismo fármaco) o `📅 Sin órdenes previas de X`.
+  - `⏱️ *LLEVA N D DE ANTIMICROBIANOS (DESDE dd/mm) · CON ESTA ORDEN LLEGARÍA A M D*`: días corridos desde el inicio de la cadena continua de órdenes de **cualquier** antimicrobiano (un hueco de más de `SEGUIMIENTO_TOLERANCIA_DIAS` = 3 d entre el vencimiento y la siguiente orden la corta; misma regla `inicioTratamientoContinuo()`), M = N + los días de esta orden. Sin cadena previa: `SIN ANTIMICROBIANOS PREVIOS · CON ESTA ORDEN LLEGARÍA A M D`.
+  - `Otros antibióticos ordenados según el formulario:` en viñetas, solo órdenes vigentes que no vienen en esta orden, con la fecha de la primera orden encadenada de cada fármaco (de la más antigua a la más reciente).
+  - Los días siguen siendo **formulados**: el bot lee el formulario, no Dinámica.
+- Pie de todos los mensajes: `_Ecosistema de Vigilancia Digital · Servicio Farmacéutico · QF JPSN_` (se agregó el «·» después de «Digital»).
+- Sin cambio: el umbral de envío del caso PROA (`diasCasoProa()` > 14 d) sigue contando antibacterianos y antifúngicos por separado; la revisión de duración no cambia.
+- `seguimientoPaciente()` expone `ordenes` y `ahora`; `esquemaCorto(am, true)` da dosis y frecuencia sin mg/kg ni vía.
+
 ## [1.36.28] - 2026-11-30 (solo IA_PROA.gs)
 
 ### Retirado del informe semanal (decisión del referente)

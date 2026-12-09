@@ -40,7 +40,7 @@ global.SpreadsheetApp = { openById: function () { throw new Error('sin hoja en l
 
 (0, eval)(src);
 
-var PIE = '_Ecosistema de Vigilancia Digital Servicio Farmac\u00e9utico \u00b7 QF JPSN_';
+var PIE = '_Ecosistema de Vigilancia Digital \u00b7 Servicio Farmac\u00e9utico \u00b7 QF JPSN_';
 
 enviarAlertaWhatsApp('Cuerpo de prueba');
 assert.strictEqual(enviados.length, 1, 'debe intentar exactamente un envio');
