@@ -1,5 +1,5 @@
 // Version del codigo; sale en las funciones de prueba para saber que version esta pegada en el editor.
-var VERSION_BOT = '1.36.29';
+var VERSION_BOT = '1.36.30';
 
 var CONFIG = {
   SPREADSHEET_ID: '1ZsjuygpRz1wPhCRxmL8LPLTNOo8kujGXplX8JRs6SZY',
@@ -225,6 +225,13 @@ var CONFIG = {
   // bacteriemia por S. aureus (SABATO: solo bajo riesgo tras 5-7 d IV). Lo que el formulario no trae (temperatura, signos
   // vitales, mejoria clinica) lo valora el equipo: la linea es una sugerencia.
   VIA_ORAL_DIAS_MINIMOS: 2,
+  // Resumen diario por correo (v1.36.30, decision del referente): estado del bot y datos por corregir, a CORREO_RESUMEN_BOT
+  // (Propiedades del script; si no esta, al dueno del activador). Nunca va al grupo de WhatsApp. Dosis por verificar: la
+  // misma regla del dashboard (mediana, no promedio): >= dosisAlta veces la mediana de adultos de los ultimos diasMediana
+  // dias, o <= dosisBaja veces solo en adultos (en ninos una dosis baja es lo esperado); al menos minMuestras dosis. En 10
+  // semanas (sep-nov 2026) marco unas 4 por semana, todas errores evidentes (45000 por 4500, 1 por 1000).
+  RESUMEN_DIARIO: { hora: 6, diasMediana: 90, filasMax: 4000, dosisAlta: 5, dosisBaja: 0.2, minMuestras: 5,
+    activadores: ['notificarNuevaRespuesta', 'enviarInformeSemanalProa', 'enviarIndicadorMensualProa', 'enviarResumenDiarioBot'] },
   VIA_ORAL_FOCOS_IV: ['SISTEMA NERVIOSO', 'ENDOCARDITIS', 'NEUTROPENIA']
 };
 
@@ -2644,4 +2651,199 @@ function enviarPruebaCeftazidimaAPruebaBot() {
   var e = eventoPruebaCeftazidimaAvibactam();
   var r = enviarAlertaWhatsApp(construirMensajeDesdeEvento(e, filtrarAntimicrobianosRestringidos(e)), { chatId: '120363412506101174@g.us' });
   Logger.log(JSON.stringify(r));
+}
+
+// Solicitudes de la matriz desde una fecha, como eventos { fecha, namedValues } (se leen las ultimas filasMax filas, 4000
+// por defecto). La usan el informe semanal (IA_PROA.gs) y el resumen diario por correo.
+function eventosDesde_(desde, filasMax) {
+  var hoja = libroProa().getSheetByName(CONFIG.HOJA_RESPUESTAS);
+  var ultima = hoja.getLastRow(), columnas = hoja.getLastColumn();
+  if (ultima < 2) return [];
+  var encabezados = hoja.getRange(1, 1, 1, columnas).getValues()[0];
+  var colFecha = encabezados.indexOf('Marca temporal');
+  var inicio = Math.max(2, ultima - (filasMax || 4000) + 1);
+  var eventos = [];
+  hoja.getRange(inicio, 1, ultima - inicio + 1, columnas).getDisplayValues().forEach(function(fila) {
+    var f = fechaDe(fila[colFecha]);
+    if (!f || f < desde) return;
+    var nv = {};
+    encabezados.forEach(function(h, i) { if (h) nv[h] = [fila[i]]; });
+    eventos.push({ fecha: f, namedValues: nv });
+  });
+  return eventos;
+}
+
+/* =====================================================================
+   Resumen diario por correo (v1.36.30): estado del bot y datos por corregir del dia anterior. Va a un correo
+   (CORREO_RESUMEN_BOT o el dueno del activador), nunca al grupo de WhatsApp. Activador: crearTriggerResumenDiario().
+   ===================================================================== */
+
+// Activador diario (CONFIG.RESUMEN_DIARIO.hora, hora de Colombia): envia el correo del dia anterior.
+function enviarResumenDiarioBot() { return enviarResumenDiario_(new Date(), true); }
+
+// Escribe el correo en el registro de ejecucion sin enviarlo.
+function probarResumenDiarioBot() { return enviarResumenDiario_(new Date(), false); }
+
+// Crea (o recrea) el activador diario. Debe ejecutarlo la misma cuenta duena de los demas activadores.
+function crearTriggerResumenDiario() {
+  ScriptApp.getProjectTriggers().forEach(function(t) {
+    if (t.getHandlerFunction() === 'enviarResumenDiarioBot') ScriptApp.deleteTrigger(t);
+  });
+  var hora = CONFIG.RESUMEN_DIARIO.hora;
+  ScriptApp.newTrigger('enviarResumenDiarioBot').timeBased().everyDays(1).atHour(hora).inTimezone('America/Bogota').create();
+  Logger.log('Activador creado: resumen diario por correo entre las ' + hora + ':00 y las ' + (hora + 1) + ':00 (hora de Colombia), para ' +
+    (destinatarioResumen_() || '(sin destinatario: agregue CORREO_RESUMEN_BOT en Propiedades del script)') + '.');
+}
+
+function enviarResumenDiario_(hoy, enviar) {
+  var r = construirResumenDiario_(hoy), para = destinatarioResumen_();
+  if (!enviar) {
+    Logger.log('PRUEBA (no se envió) · para: %s\n%s\n\n%s', para || '(sin destinatario)', r.asunto, r.cuerpo);
+    return r;
+  }
+  if (!para) { Logger.log('Resumen diario sin destinatario: agregue CORREO_RESUMEN_BOT en Propiedades del script.'); return r; }
+  MailApp.sendEmail(para, r.asunto, r.cuerpo);
+  return r;
+}
+
+// CORREO_RESUMEN_BOT (uno o varios separados por coma) o, si no esta, la cuenta que ejecuta el activador.
+function destinatarioResumen_() {
+  var p = String(PropertiesService.getScriptProperties().getProperty('CORREO_RESUMEN_BOT') || '').trim();
+  if (p) return p;
+  try { return Session.getEffectiveUser().getEmail() || ''; } catch (err) { return ''; }
+}
+
+// { asunto, cuerpo, avisos, dosis }: el dia anterior a `hoy` (00:00 a 00:00, hora del script).
+function construirResumenDiario_(hoy) {
+  var fin = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()), inicio = new Date(fin.getTime() - 864e5);
+  var ok = String.fromCodePoint(0x2705), mal = String.fromCodePoint(0x26A0) + String.fromCodePoint(0xFE0F);
+  var lineas = [], avisos = 0;
+  var aviso = function(texto) { avisos++; lineas.push(mal + ' ' + texto); };
+
+  var estado = estadoGreenApi_();
+  if (estado === 'authorized') lineas.push(ok + ' WhatsApp (Green-API): conectado');
+  else aviso('WhatsApp (Green-API): ' + (estado || 'no responde') + '. Revise la instancia en la consola de Green-API; si se desconectó, escanee el código QR de nuevo.');
+
+  var faltan = activadoresFaltantes_();
+  if (faltan.length) aviso('Faltan activadores: ' + faltan.join(', ') + '. Créelos con crearTriggerFormSubmit(), crearTriggerInformeProa() o crearTriggerResumenDiario(), según corresponda.');
+  else lineas.push(ok + ' Activadores: formulario, informe semanal, indicador mensual y este resumen');
+
+  var env = enviosDelDia_(inicio, fin);
+  if (env.fallidos.length) {
+    aviso('Mensajes que no se enviaron (' + env.fallidos.length + '):');
+    env.fallidos.forEach(function(t) { lineas.push('   • ' + t); });
+  } else {
+    lineas.push(ok + ' Mensajes al grupo: ' + (env.enviados ? env.enviados + (env.enviados === 1 ? ' enviado' : ' enviados') + ', ninguno fallido' : 'ninguno en el día'));
+  }
+
+  var sol = solicitudesYDosis_(inicio, fin);
+  if (!sol.solicitudes) aviso('No llegó ninguna solicitud del formulario. Revise que el formulario siga abierto y vinculado a la hoja.');
+  else lineas.push(ok + ' Solicitudes recibidas: ' + sol.solicitudes);
+
+  lineas.push('');
+  if (sol.dosis.length) {
+    lineas.push('Dosis para verificar en el formulario (' + sol.dosis.length + '):');
+    sol.dosis.forEach(function(t) { lineas.push('   • ' + t); });
+    lineas.push('Se marcan si son 5 o más veces la dosis usual (mediana de adultos de los últimos ' + CONFIG.RESUMEN_DIARIO.diasMediana +
+      ' días) o, en adultos, 0,2 veces o menos. Suelen ser errores de digitación (un cero de más o gramos en vez de mg).');
+  } else {
+    lineas.push('Sin dosis para verificar.');
+  }
+
+  var dia = Utilities.formatDate(inicio, 'America/Bogota', 'dd/MM');
+  var asunto = 'Bot PROA · ' + dia + ' · ' + (avisos ? mal + ' revisar (' + avisos + (avisos === 1 ? ' aviso)' : ' avisos)') : ok + ' funcionando') +
+    (sol.dosis.length ? ' · ' + sol.dosis.length + ' dosis por verificar' : '');
+  var cuerpo = ['Resumen del bot PROA ALERTAS · ' + Utilities.formatDate(inicio, 'America/Bogota', 'dd/MM/yyyy'), ''].concat(lineas)
+    .concat(['', 'Código v' + VERSION_BOT + (typeof VERSION_INFORME !== 'undefined' ? ' · IA_PROA v' + VERSION_INFORME : '') +
+      '. Correo automático del bot; no se envía al grupo de WhatsApp.']).join('\n');
+  return { asunto: asunto, cuerpo: cuerpo, avisos: avisos, dosis: sol.dosis };
+}
+
+// stateInstance de Green-API ('authorized' si la sesion de WhatsApp esta activa), 'sin credenciales', 'HTTP nnn' o ''.
+// La URL lleva el token: nunca se escribe en el registro.
+function estadoGreenApi_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('GREENAPI_ID_INSTANCE'), token = props.getProperty('GREENAPI_API_TOKEN'), base = props.getProperty('GREENAPI_API_URL');
+  if (!id || !token || !base) return 'sin credenciales';
+  try {
+    var r = UrlFetchApp.fetch(base + '/waInstance' + id + '/getStateInstance/' + token, { method: 'get', muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return 'HTTP ' + r.getResponseCode();
+    return String(JSON.parse(r.getContentText()).stateInstance || '');
+  } catch (err) {
+    return '';
+  }
+}
+
+// Funciones de CONFIG.RESUMEN_DIARIO.activadores sin activador en el proyecto.
+function activadoresFaltantes_() {
+  var activos = ScriptApp.getProjectTriggers().map(function(t) { return t.getHandlerFunction(); });
+  return CONFIG.RESUMEN_DIARIO.activadores.filter(function(f) { return activos.indexOf(f) === -1; });
+}
+
+// { enviados, fallidos }: filas de REGISTRO_REVISIONES e INFORMES_PROA registradas en [inicio, fin). Fallido: iba al grupo
+// (destino PRODUCCION) y Green-API no lo confirmo.
+function enviosDelDia_(inicio, fin) {
+  var res = { enviados: 0, fallidos: [] };
+  var enRango = function(v) { var f = fechaDe(v); return f && f >= inicio && f < fin; };
+  var hora = function(v) { var f = fechaDe(v); return f ? Utilities.formatDate(f, 'America/Bogota', 'HH:mm') : ''; };
+  var hoja = libroProa().getSheetByName(CONFIG.HOJA_REGISTRO);
+  if (hoja && hoja.getLastRow() > 1) {
+    var col = function(n) { return ENCABEZADOS_REGISTRO.indexOf(n); };
+    hoja.getRange(2, 1, hoja.getLastRow() - 1, ENCABEZADOS_REGISTRO.length).getValues().forEach(function(f) {
+      if (!enRango(f[col('Fecha de registro')])) return;
+      if (String(f[col('Enviado al grupo')]) === 'SI') res.enviados++;
+      else if (String(f[col('Destino')]) === 'PRODUCCION') {
+        res.fallidos.push(hora(f[col('Fecha de registro')]) + ' · HC ' + f[col('Historia clínica')] + ' · ' +
+          (f[col('Fuente del análisis')] === FUENTE_PROLONGADO ? 'revisión de duración' : 'caso PROA'));
+      }
+    });
+  }
+  var informes = libroProa().getSheetByName('INFORMES_PROA');
+  if (informes && informes.getLastRow() > 1) {
+    informes.getRange(2, 1, informes.getLastRow() - 1, 4).getValues().forEach(function(f) {
+      if (!enRango(f[0])) return;
+      if (String(f[3]) === 'SI') res.enviados++;
+      else res.fallidos.push(hora(f[0]) + ' · informe del periodo ' + f[1] + ' (' + f[2] + ')');
+    });
+  }
+  return res;
+}
+
+// { solicitudes, dosis }: solicitudes del formulario en [inicio, fin) y sus dosis fuera de lo usual (CONFIG.RESUMEN_DIARIO).
+function solicitudesYDosis_(inicio, fin) {
+  var cfg = CONFIG.RESUMEN_DIARIO;
+  var eventos = eventosDesde_(new Date(inicio.getTime() - cfg.diasMediana * 864e5), cfg.filasMax);
+  var edadDe = function(e) { return numeroONulo(campoDelEvento(e.namedValues, CAMPOS.EDAD_ANIOS)); };
+  var porAm = {};
+  eventos.forEach(function(e) {
+    if (e.fecha >= fin) return;
+    var edad = edadDe(e);
+    if (edad === null || edad < 18) return;
+    leerSlots(e).forEach(function(am) {
+      var d = numeroONulo(am.dosis);
+      if (d !== null && d > 0) (porAm[am.nombre] = porAm[am.nombre] || []).push(d);
+    });
+  });
+  var mediana = {};
+  Object.keys(porAm).forEach(function(k) {
+    var x = porAm[k].sort(function(a, b) { return a - b; }), n = x.length;
+    if (n >= cfg.minMuestras) mediana[k] = n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2;
+  });
+  var res = { solicitudes: 0, dosis: [] };
+  eventos.forEach(function(e) {
+    if (e.fecha < inicio || e.fecha >= fin) return;
+    res.solicitudes++;
+    var edad = edadDe(e);
+    leerSlots(e).forEach(function(am) {
+      var d = numeroONulo(am.dosis), m = mediana[am.nombre];
+      if (d === null || d <= 0 || !m) return;
+      var razon = d / m;
+      if (razon >= cfg.dosisAlta || (razon <= cfg.dosisBaja && edad !== null && edad >= 18)) {
+        res.dosis.push(Utilities.formatDate(e.fecha, 'America/Bogota', 'dd/MM HH:mm') + ' · HC ' + (campoDelEvento(e.namedValues, CAMPOS.HC) || '-') +
+          ' · ' + servicioCorto(campoDelEvento(e.namedValues, CAMPOS.SERVICIO)) + ' · ' + am.nombre + ' ' + am.dosis + ' mg (lo usual: ' +
+          formatoNumero(m, 0) + ' mg)');
+      }
+    });
+  });
+  return res;
 }

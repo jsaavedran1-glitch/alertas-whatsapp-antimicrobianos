@@ -220,6 +220,7 @@ En el editor de Apps Script: **Configuración del proyecto → Propiedades del s
 | `GREENAPI_API_URL` | sí | URL base de la API, ej. `https://7107.api.greenapi.com` |
 | `GREENAPI_GROUP_CHATID` | sí | chatId del grupo de destino; siempre termina en `@g.us` |
 | `GREENAPI_BOT_LABEL` | no | Firma en negrita al inicio del mensaje (por defecto `Bot PROA Antimicrobianos HDV`) |
+| `CORREO_RESUMEN_BOT` | no | Correo (o varios, separados por coma) del resumen diario (v1.36.30). Si no está, va a la cuenta dueña del activador. Nunca va al grupo de WhatsApp |
 
 Informe semanal PROA (`IA_PROA.gs`):
 
@@ -245,6 +246,8 @@ El proyecto es independiente (no está vinculado a la hoja), así que el activad
 
 El informe semanal (lunes a las 7:00) y el indicador mensual (día 1 a las 7:00) tienen sus propios activadores, que se crean con `crearTriggerInformeProa()`. Esa función sí se puede repetir: borra los anteriores antes de crear los nuevos.
 
+El **resumen diario por correo** (v1.36.30, todos los días entre las 6:00 y las 7:00) tiene su activador, que se crea con `crearTriggerResumenDiario()`; también se puede repetir. Ejecutarla con la misma cuenta dueña de los demás activadores: el resumen revisa que existan y `ScriptApp` solo ve los de la cuenta que lo ejecuta. La primera vez Google pide el permiso para enviar correos.
+
 ## Funciones
 
 | Función | ¿Envía algo? | Uso |
@@ -266,6 +269,9 @@ El informe semanal (lunes a las 7:00) y el indicador mensual (día 1 a las 7:00)
 | `enviarInformeSemanalProa()` (`IA_PROA.gs`) | Sí (según `INFORME_PROA_DESTINO`) | La llama el activador de los lunes: informe de los 7 días anteriores; deja una fila en `INFORMES_PROA` |
 | `probarInformeProa(dias)` (`IA_PROA.gs`) | **No** (llama a la API si hay clave) | Escribe en el registro de ejecución el informe de los últimos `dias` días (7 por defecto) |
 | `enviarInformeAPruebaBot(dias)` (`IA_PROA.gs`) | Sí, solo a PRUEBA BOT | El informe tal como llega a WhatsApp |
+| `enviarResumenDiarioBot()` | Correo, nunca WhatsApp | La llama el activador diario: estado de Green-API y de los activadores, mensajes no enviados, solicitudes recibidas y dosis por verificar del día anterior |
+| `probarResumenDiarioBot()` | **No** | Escribe en el registro de ejecución el correo del día anterior |
+| `crearTriggerResumenDiario()` | No (crea el activador) | Crea o recrea el activador diario del resumen (6:00, hora de Colombia) |
 | `crearTriggerInformeProa()` (`IA_PROA.gs`) | No (crea los activadores) | Crea o recrea el activador de los lunes y el del día 1 de cada mes, a las 7:00; solo toca los de `enviarInformeSemanalProa` y `enviarIndicadorMensualProa` |
 | `enviarIndicadorMensualProa()` (`IA_PROA.gs`) | Sí (según `INFORME_PROA_DESTINO`) | La llama el activador del día 1: solicitudes "POR INTERVENCIÓN PROA" del mes que terminó; deja una fila en `INFORMES_PROA` |
 | `probarIndicadorMensual()` (`IA_PROA.gs`) | **No** | Escribe en el registro de ejecución el indicador del último mes cerrado y la cifra parcial del mes en curso |

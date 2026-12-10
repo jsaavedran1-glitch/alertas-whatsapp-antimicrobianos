@@ -29,7 +29,7 @@
 // ultimo numero y basta con pegar este. Si mayor.menor no coincide, la prueba y la pestana INFORMES_PROA lo dicen.
 // =====================================================================
 
-var VERSION_INFORME = "1.36.28";
+var VERSION_INFORME = "1.36.30";
 
 var INFORME_DIAS = 7;
 var INFORME_HORA = 7;                             // lunes, hora de Colombia
@@ -255,7 +255,7 @@ function construirInformeProa_(hoy, dias) {
   var hasta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
   var desde = new Date(hasta.getTime() - dias * 864e5), desdeAnterior = new Date(desde.getTime() - dias * 864e5);
   // la historia de cada paciente (CONFIG.SEGUIMIENTO_DIAS antes de cada orden) cuenta para sus dias de tratamiento
-  var eventos = eventosDesde_(new Date(desdeAnterior.getTime() - CONFIG.SEGUIMIENTO_DIAS * 864e5));
+  var eventos = eventosDesde_(new Date(desdeAnterior.getTime() - CONFIG.SEGUIMIENTO_DIAS * 864e5), INFORME_FILAS_MAX);
   var actual = datosInforme_(eventos, desde, hasta);
   var anterior = datosInforme_(eventos, desdeAnterior, desde);
   var cfg = iaConfigProa_();
@@ -263,24 +263,7 @@ function construirInformeProa_(hoy, dias) {
   return { mensaje: mensajeInforme_(actual, anterior, ia), actual: actual, anterior: anterior, ia: ia };
 }
 
-// Solicitudes de la matriz desde una fecha, como eventos { namedValues } (se leen las ultimas INFORME_FILAS_MAX filas).
-function eventosDesde_(desde) {
-  var hoja = libroProa().getSheetByName(CONFIG.HOJA_RESPUESTAS);
-  var ultima = hoja.getLastRow(), columnas = hoja.getLastColumn();
-  if (ultima < 2) return [];
-  var encabezados = hoja.getRange(1, 1, 1, columnas).getValues()[0];
-  var colFecha = encabezados.indexOf("Marca temporal");
-  var inicio = Math.max(2, ultima - INFORME_FILAS_MAX + 1);
-  var eventos = [];
-  hoja.getRange(inicio, 1, ultima - inicio + 1, columnas).getDisplayValues().forEach(function(fila) {
-    var f = fechaDe(fila[colFecha]);
-    if (!f || f < desde) return;
-    var nv = {};
-    encabezados.forEach(function(h, i) { if (h) nv[h] = [fila[i]]; });
-    eventos.push({ fecha: f, namedValues: nv });
-  });
-  return eventos;
-}
+// eventosDesde_() esta en Codigo.gs desde la v1.36.30 (la usa tambien el resumen diario por correo).
 
 function porcentaje(a, b) { return b ? Math.round(100 * a / b) : 0; }
 

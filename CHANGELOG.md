@@ -2,6 +2,19 @@
 
 Todas las fechas en hora de Colombia (America/Bogota).
 
+## [1.36.30] - 2026-12-10 (Codigo.gs e IA_PROA.gs)
+
+### Agregado (decisión del referente): resumen diario por correo
+Un correo cada mañana (`enviarResumenDiarioBot()`, activador diario a las 6:00, hora de Colombia, con `crearTriggerResumenDiario()`) con el día anterior. Va a `CORREO_RESUMEN_BOT` (Propiedades del script; uno o varios separados por coma) o, si no está, a la cuenta dueña del activador. **Nunca va al grupo de WhatsApp.**
+- **WhatsApp (Green-API):** estado de la instancia (`getStateInstance`); aviso si no es `authorized` (sesión cerrada, número bloqueado, instancia dormida o sin respuesta).
+- **Activadores:** aviso si falta el del formulario, el del informe semanal, el del indicador mensual o el del propio resumen.
+- **Mensajes al grupo:** enviados y **no enviados** (iban al grupo y Green-API no los confirmó), de `REGISTRO_REVISIONES` e `INFORMES_PROA`.
+- **Solicitudes recibidas:** aviso si no llegó ninguna (formulario cerrado o desvinculado).
+- **Dosis para verificar:** la regla del dashboard (mediana, no promedio): 5 o más veces la dosis usual (mediana de adultos de los últimos 90 días, mínimo 5 dosis) o, solo en adultos, 0,2 veces o menos. En sep-nov 2026 habría marcado unas 4 por semana, todas errores evidentes: `45000` en vez de `4500` de piperacilina/tazobactam (9 veces), `750000` de vancomicina, `1`, `2` o `45` en vez de 1000 o 4500.
+- El asunto resume el día: `Bot PROA · 09/12 · ✅ funcionando · 2 dosis por verificar` o `⚠️ revisar (1 aviso)`.
+- `probarResumenDiarioBot()` escribe el correo en el registro de ejecución sin enviarlo. Google pide una vez el permiso para enviar correos.
+- `eventosDesde_()` pasa de IA_PROA.gs a Codigo.gs (la usan el informe semanal y el resumen).
+
 ## [1.36.29] - 2026-12-09 (solo Codigo.gs)
 
 ### Cambiado (formato aprobado por el referente el 2026-12-09): mensaje «CASO PROA»

@@ -1274,6 +1274,100 @@ function conApiSimulada(fn) {
   try { fn(llamadas); } finally { global.UrlFetchApp = real; }
 }
 
+prueba('resumen diario por correo (v1.36.30): estado del bot y dosis por verificar, nunca por WhatsApp', function () {
+  var reales = { matriz: HOJAS['Respuestas de formulario 1'], reg: HOJAS['REGISTRO_REVISIONES'], inf: HOJAS['INFORMES_PROA'],
+    fetch: global.UrlFetchApp, props: global.PropertiesService, script: global.ScriptApp, mail: global.MailApp, sesion: global.Session,
+    fmt: global.Utilities.formatDate };
+  var fila = function (fecha, hc, dosis, edad) {
+    var f = filaMatriz(fecha, hc, [['PIPERACILINA / TAZOBACTAM', dosis, '6', '7']]);
+    f[ENCABEZADOS_REALES.indexOf(CAMPOS.EDAD_ANIOS)] = edad; f[ENCABEZADOS_REALES.indexOf(CAMPOS.SERVICIO)] = 'Hospitalización Medicina interna';
+    return f;
+  };
+  var filas = [ENCABEZADOS_REALES];
+  for (var i = 1; i <= 6; i++) filas.push(fila('0' + i + '/12/2026 08:00:00', '700' + i, '4500', '60'));
+  filas.push(fila('09/12/2026 09:00:00', '7101', '45000', '60'));   // un cero de mas
+  filas.push(fila('09/12/2026 10:00:00', '7102', '4500', '60'));
+  filas.push(fila('09/12/2026 11:00:00', '7103', '450', '5'));      // nino: una dosis baja es lo esperado
+  filas.push(fila('09/12/2026 12:00:00', '7104', '45', '40'));      // adulto con dosis 100 veces menor
+  filas.push(fila('10/12/2026 06:00:00', '7105', '45000', '60'));   // hoy: va en el correo de manana
+  var reg = function (fecha, enviado, destino, fuente) {
+    var f = ENCABEZADOS_REGISTRO.map(function () { return ''; }), c = function (n) { return ENCABEZADOS_REGISTRO.indexOf(n); };
+    f[c('Fecha de registro')] = fecha; f[c('Historia clínica')] = '7200'; f[c('Enviado al grupo')] = enviado; f[c('Destino')] = destino;
+    f[c('Fuente del análisis')] = fuente || 'TABLAS';
+    return f;
+  };
+  var estado = 'authorized', props = { GREENAPI_ID_INSTANCE: '1', GREENAPI_API_TOKEN: 't', GREENAPI_GROUP_CHATID: '111@g.us',
+    GREENAPI_API_URL: 'https://greenapi.test', CORREO_RESUMEN_BOT: 'qf@ejemplo.invalid' };
+  var activos = ['notificarNuevaRespuesta', 'enviarInformeSemanalProa', 'enviarIndicadorMensualProa', 'enviarResumenDiarioBot'];
+  var correos = [], whatsapp = [], creados = [];
+  try {
+    HOJAS['Respuestas de formulario 1'] = hojaDeFilas(filas);
+    HOJAS['REGISTRO_REVISIONES'] = hojaDeFilas([ENCABEZADOS_REGISTRO.slice(),
+      reg(new Date(2026, 11, 9, 10, 5), 'SI', 'PRODUCCION'),
+      reg(new Date(2026, 11, 9, 15, 30), 'NO', 'PRODUCCION', 'TRATAMIENTO PROLONGADO'),   // Green-API no lo confirmo
+      reg(new Date(2026, 11, 9, 16, 0), 'NO', 'no se envía: 7 d (caso PROA desde más de 14 d)'),
+      reg(new Date(2026, 11, 8, 9, 0), 'NO', 'PRODUCCION')]);   // otro dia
+    HOJAS['INFORMES_PROA'] = hojaDeFilas([['Fecha', 'Periodo', 'Destino', 'Enviado'], [new Date(2026, 11, 9, 7, 2), '02/12–08/12', 'PRODUCCION', 'SI']]);
+    global.Utilities.formatDate = function (d, tz, p) {
+      var dos = function (n) { return ('0' + n).slice(-2); };
+      return String(p || 'dd/MM/yyyy').replace('yyyy', d.getFullYear()).replace('dd', dos(d.getDate())).replace('MM', dos(d.getMonth() + 1))
+        .replace('HH', dos(d.getHours())).replace('mm', dos(d.getMinutes()));
+    };
+    global.PropertiesService = { getScriptProperties: function () { return { getProperty: function (k) { return props[k] || null; } }; } };
+    global.UrlFetchApp = { fetch: function (url) {
+      if (url.indexOf('/getStateInstance/') > -1) return { getResponseCode: function () { return 200; }, getContentText: function () { return JSON.stringify({ stateInstance: estado }); } };
+      whatsapp.push(url); return { getResponseCode: function () { return 200; }, getContentText: function () { return '{}'; } };
+    } };
+    global.ScriptApp = {
+      getProjectTriggers: function () { return activos.map(function (f) { return { getHandlerFunction: function () { return f; } }; }); },
+      deleteTrigger: function () {},
+      newTrigger: function (f) {
+        var b = { timeBased: function () { return b; }, everyDays: function (n) { b.n = n; return b; }, atHour: function (h) { b.h = h; return b; },
+          inTimezone: function (z) { b.z = z; return b; }, create: function () { creados.push([f, b.n, b.h, b.z]); } };
+        return b;
+      }
+    };
+    global.MailApp = { sendEmail: function (para, asunto, cuerpo) { correos.push({ para: para, asunto: asunto, cuerpo: cuerpo }); } };
+    global.Session = { getEffectiveUser: function () { return { getEmail: function () { return 'dueno@ejemplo.invalid'; } }; } };
+
+    var lunes = new Date(2026, 11, 10, 6, 30);
+    enviarResumenDiario_(lunes, true);
+    assert.strictEqual(correos.length, 1); assert.strictEqual(whatsapp.length, 0);
+    var c = correos[0];
+    assert.strictEqual(c.para, 'qf@ejemplo.invalid');
+    assert.strictEqual(c.asunto, 'Bot PROA · 09/12 · ⚠️ revisar (1 aviso) · 2 dosis por verificar');
+    incluye(c.cuerpo, '✅ WhatsApp (Green-API): conectado'); incluye(c.cuerpo, '✅ Activadores:');
+    incluye(c.cuerpo, '⚠️ Mensajes que no se enviaron (1):\n   • 15:30 · HC 7200 · revisión de duración');
+    incluye(c.cuerpo, '✅ Solicitudes recibidas: 4');
+    incluye(c.cuerpo, '   • 09/12 09:00 · HC 7101 · Hosp. Medicina interna · PIPERACILINA / TAZOBACTAM 45000 mg (lo usual: 4500 mg)');
+    incluye(c.cuerpo, '   • 09/12 12:00 · HC 7104 · Hosp. Medicina interna · PIPERACILINA / TAZOBACTAM 45 mg (lo usual: 4500 mg)');
+    noIncluye(c.cuerpo, 'HC 7103'); noIncluye(c.cuerpo, 'HC 7105'); noIncluye(c.cuerpo, 'HC 7102');
+    incluye(c.cuerpo, 'Código v' + VERSION_BOT);
+
+    // WhatsApp desconectado, un activador perdido y sin CORREO_RESUMEN_BOT: va al dueno del activador
+    estado = 'notAuthorized'; activos.pop(); delete props.CORREO_RESUMEN_BOT;
+    HOJAS['REGISTRO_REVISIONES']._filas.splice(2, 1);
+    enviarResumenDiario_(lunes, true);
+    var c2 = correos[1];
+    assert.strictEqual(c2.para, 'dueno@ejemplo.invalid');
+    assert.strictEqual(c2.asunto, 'Bot PROA · 09/12 · ⚠️ revisar (2 avisos) · 2 dosis por verificar');
+    incluye(c2.cuerpo, '⚠️ WhatsApp (Green-API): notAuthorized'); incluye(c2.cuerpo, '⚠️ Faltan activadores: enviarResumenDiarioBot');
+    incluye(c2.cuerpo, '✅ Mensajes al grupo: 2 enviados, ninguno fallido');
+
+    // la prueba solo escribe en el registro; el activador es diario a la hora de CONFIG, hora de Colombia
+    probarResumenDiarioBot(); assert.strictEqual(correos.length, 2);
+    crearTriggerResumenDiario();
+    assert.deepStrictEqual(creados, [['enviarResumenDiarioBot', 1, CONFIG.RESUMEN_DIARIO.hora, 'America/Bogota']]);
+    assert.strictEqual(whatsapp.length, 0);
+  } finally {
+    HOJAS['Respuestas de formulario 1'] = reales.matriz;
+    if (reales.reg) HOJAS['REGISTRO_REVISIONES'] = reales.reg; else delete HOJAS['REGISTRO_REVISIONES'];
+    if (reales.inf) HOJAS['INFORMES_PROA'] = reales.inf; else delete HOJAS['INFORMES_PROA'];
+    global.UrlFetchApp = reales.fetch; global.PropertiesService = reales.props; global.ScriptApp = reales.script;
+    global.MailApp = reales.mail; global.Session = reales.sesion; global.Utilities.formatDate = reales.fmt;
+  }
+});
+
 prueba('cache de la ejecucion: cada pestana de configuracion se lee una sola vez', function () {
   var lecturas = {}, realOpen = SpreadsheetApp.openById;
   SpreadsheetApp.openById = function (id) {
